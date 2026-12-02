@@ -1,6 +1,6 @@
 /** Planning estimates only; no carrier tariff or tax determination. */
 export function boxEstimate(i:{length:number;width:number;height:number;quantity:number;blankAllowance:number;boardRate:number;waste:number;conversion:number;setup:number;margin:number;distance:number;rateKm:number;rateKg:number;actualKg:number;shipmentVolume:number;density:number;minimumFreight:number;gst:number}){
- if(Object.values(i).some(v=>!Number.isFinite(v)||v<0)||!i.quantity||!i.length||!i.width||!i.height||i.waste>100||i.margin>100||i.gst>100) return null;
+ if([i.length,i.width,i.height,i.quantity,i.blankAllowance,i.boardRate,i.waste,i.conversion,i.setup,i.margin,i.distance,i.rateKm,i.rateKg,i.actualKg,i.shipmentVolume,i.density,i.minimumFreight,i.gst].some(v=>!Number.isFinite(v)||v<0)||!i.quantity||!i.length||!i.width||!i.height||i.waste>100||i.margin>100||i.gst>100) return null;
  const blankArea=(2*(i.length+i.width)+i.blankAllowance)*(i.height+i.width)/10000;
  const material=blankArea*i.boardRate*(1+i.waste/100),cost=material+i.conversion+i.setup/i.quantity,price=cost*(1+i.margin/100),subtotal=price*i.quantity;
  const volumetricKg=i.shipmentVolume*i.density,chargeableKg=Math.max(i.actualKg,volumetricKg);
