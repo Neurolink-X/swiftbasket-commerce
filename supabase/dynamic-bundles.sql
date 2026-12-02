@@ -1,6 +1,6 @@
 BEGIN;
 SET LOCAL search_path=swiftbasket,pg_catalog;
-CREATE TABLE IF NOT EXISTS bundle_components(bundle_id text NOT NULL REFERENCES products(id),component_id text NOT NULL REFERENCES products(id),quantity bigint NOT NULL CHECK(quantity BETWEEN 1 AND 1000),PRIMARY KEY(bundle_id,component_id),CHECK(bundle_id!=component_id));
+CREATE TABLE IF NOT EXISTS bundle_components(bundle_id text NOT NULL REFERENCES products(id),component_id text NOT NULL REFERENCES products(id),quantity bigint NOT NULL CHECK(quantity BETWEEN 1 AND 1000),expected_version bigint NOT NULL,PRIMARY KEY(bundle_id,component_id),CHECK(bundle_id!=component_id));
 CREATE INDEX IF NOT EXISTS bundle_component_reverse_idx ON bundle_components(component_id);
 CREATE TABLE IF NOT EXISTS bundle_reservations(order_item_id text NOT NULL REFERENCES order_items(id) DEFERRABLE INITIALLY DEFERRED,component_id text NOT NULL REFERENCES products(id),quantity bigint NOT NULL CHECK(quantity>0),PRIMARY KEY(order_item_id,component_id));
 ALTER TABLE bundle_components ENABLE ROW LEVEL SECURITY;
@@ -26,7 +26,7 @@ DECLARE b products%ROWTYPE;c products%ROWTYPE;
 BEGIN
  SELECT * INTO b FROM products WHERE id=NEW.bundle_id FOR UPDATE;
  SELECT * INTO c FROM products WHERE id=NEW.component_id FOR UPDATE;
- IF b.sample!=0 OR c.sample!=0 OR b.shop_id!=c.shop_id OR b.mode!=c.mode OR b.category!=c.category OR b.status!='pending' OR c.status!='approved' OR EXISTS(SELECT 1 FROM order_items WHERE product_id=b.id) OR EXISTS(SELECT 1 FROM warehouse_stock WHERE product_id=b.id AND quantity>0) OR EXISTS(SELECT 1 FROM bundle_components WHERE bundle_id=c.id OR component_id=b.id) THEN RAISE EXCEPTION 'invalid_bundle_component' USING ERRCODE='23514'; END IF;
+ IF b.sample!=0 OR c.sample!=0 OR b.shop_id!=c.shop_id OR b.mode!=c.mode OR b.category!=c.category OR b.status NOT IN ('pending','approved') OR b.version!=NEW.expected_version OR b.stock!=0 OR c.status!='approved' OR EXISTS(SELECT 1 FROM order_items WHERE product_id=b.id) OR EXISTS(SELECT 1 FROM warehouse_stock WHERE product_id=b.id AND quantity>0) OR EXISTS(SELECT 1 FROM bundle_components WHERE bundle_id=c.id OR component_id=b.id) THEN RAISE EXCEPTION 'invalid_bundle_component' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS bundle_config_guard ON bundle_components;

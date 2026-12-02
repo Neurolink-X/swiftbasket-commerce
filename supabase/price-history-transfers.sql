@@ -27,4 +27,14 @@ CREATE TABLE IF NOT EXISTS shipment_refund_records(fulfilment_id text PRIMARY KE
 CREATE INDEX IF NOT EXISTS shipment_refunds_order_idx ON shipment_refund_records(order_id);
 ALTER TABLE shipment_refund_records ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON shipment_refund_records FROM PUBLIC,anon,authenticated;
+CREATE TABLE IF NOT EXISTS refund_bank_references(reference text PRIMARY KEY);
+INSERT INTO refund_bank_references(reference) SELECT reference FROM order_refund_records UNION SELECT reference FROM shipment_refund_records ON CONFLICT DO NOTHING;
+ALTER TABLE refund_bank_references ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON refund_bank_references FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION swiftbasket.reserve_refund_reference() RETURNS trigger LANGUAGE plpgsql SET search_path=swiftbasket,pg_catalog AS $$ BEGIN INSERT INTO refund_bank_references VALUES(NEW.reference); RETURN NEW; END $$;
+DROP TRIGGER IF EXISTS refund_reference_unique ON order_refund_records;
+CREATE TRIGGER refund_reference_unique AFTER INSERT ON order_refund_records FOR EACH ROW EXECUTE FUNCTION swiftbasket.reserve_refund_reference();
+DROP TRIGGER IF EXISTS refund_reference_unique ON shipment_refund_records;
+CREATE TRIGGER refund_reference_unique AFTER INSERT ON shipment_refund_records FOR EACH ROW EXECUTE FUNCTION swiftbasket.reserve_refund_reference();
+REVOKE ALL ON FUNCTION swiftbasket.reserve_refund_reference() FROM PUBLIC,anon,authenticated;
 RESET search_path;
