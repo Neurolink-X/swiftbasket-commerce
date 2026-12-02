@@ -294,3 +294,34 @@ test('new passwords use a consistent eight character minimum',async()=>{const {v
 test('expanded sample catalogue covers all categories and related samples stay separate',async()=>{await call('admin/seed','POST');const {seedProducts}=await import('../lib/seed-products');const {categories}=await import('../lib/domain');assert.equal(seedProducts.length,66);assert.ok(categories.every(c=>seedProducts.some(p=>p.category===c)));const r=await call('recommendations?category=Groceries&exclude=sample-1&sample=true');assert.equal(r.items.length,3);assert.ok(r.items.every((p:any)=>p.sample===1&&p.id!=='sample-1'));assert.equal((await call('recommendations?category=Groceries')).items.length,0)});
 
 test('responsive footer reflects active branding and department scope',async()=>{const {storeFooter}=await import('../lib/store-footer');const {defaultPlatform,scopedDefaults}=await import('../lib/platform');const html=storeFooter({...defaultPlatform,...scopedDefaults(['books'],['Books']),brandName:'Book & Co'});assert.match(html,/About Book &amp; Co/);assert.match(html,/href="\/shop\/category\/books"/);assert.ok(!html.includes('/shop/category/groceries'));assert.match(html,/href="\/departments"/);assert.match(html,/href="\/account\/orders"/);});
+
+test('sample edits and stock updates are admin-only and preserve demo isolation',async()=>{
+ await call('admin/seed','POST');const p=(await call('admin/catalogue?scope=samples')).products.find((v:any)=>v.id==='sample-1')||sql.prepare("SELECT * FROM products WHERE id='sample-1'").get() as any;
+ const input={...productBody,name:'Updated demo item',price:19900,mrp:24900,stock:12,version:p.version};
+ await denied(()=>call('admin/products/sample-1/edit','PUT',input,buyer),403);
+ await call('admin/products/sample-1/edit','PUT',{...input,sample:0,shopId:'invalid'});
+ let row=sql.prepare("SELECT * FROM products WHERE id='sample-1'").get() as any;assert.equal(row.sample,1);assert.equal(row.shop_id,'sample-shop');assert.equal(row.status,'pending');assert.equal(row.name,input.name);
+ await denied(()=>call('admin/stock/sample-1','PUT',{stock:8,version:p.version}),409);
+ await call('admin/stock/sample-1','PUT',{stock:8,version:row.version});
+ row=sql.prepare("SELECT * FROM products WHERE id='sample-1'").get() as any;assert.equal(row.stock,8);
+ await call('admin/products/sample-1','PUT',{status:'approved',version:row.version});await cart('sample-1',1);await denied(()=>checkout(buyer,crypto.randomUUID(),{paymentMethod:'cod'}),400);
+});
+test('sample bulk updates report stale and non-sample rows and never change real inventory',async()=>{
+ await call('admin/seed','POST');await registerAndApprove();const id=await product();
+ const rows=[{id:'sample-1',version:1},{id:'sample-2',version:999},{id,version:2}];
+ await denied(()=>call('admin/samples/bulk','POST',{items:rows,action:'archived'},buyer),403);
+ const result=await call('admin/samples/bulk','POST',{items:rows,action:'archived'});assert.deepEqual(result,{changed:1,skipped:2});
+ assert.equal((sql.prepare("SELECT status FROM products WHERE id='sample-1'").get() as any).status,'archived');
+ assert.equal((sql.prepare('SELECT status FROM products WHERE id=?').get(id) as any).status,'approved');
+ const restored=await call('admin/samples/bulk','POST',{items:[{id:'sample-1',version:2}],action:'approved'});assert.equal(restored.changed,1);
+ const stock=await call('admin/samples/bulk','POST',{items:[{id:'sample-1',version:3}],action:'stock',stock:15});assert.equal(stock.changed,1);
+ await denied(()=>call('admin/samples/bulk','POST',{items:[rows[0],rows[0]],action:'archived'}),400);
+});
+test('real listing from sample requires real merchant data and leaves sample history intact',async()=>{
+ await call('admin/seed','POST');await registerAndApprove();const shopId=(sql.prepare("SELECT id FROM shops WHERE sample=0").get() as any).id;
+ const input={...productBody,shopId,sourceSampleId:'sample-1',specifications:{weight:'500 g',ingredients:'Single ingredient',storage:'Store as indicated'}};
+ await denied(()=>call('admin/products','POST',input),400);
+ await denied(()=>call('admin/products','POST',{...input,confirmRealListing:true,shopId:'sample-shop'}),400);
+ await denied(()=>call('admin/products','POST',{...input,confirmRealListing:true,image:'/sample-art/books.svg'}),400);
+ const created=await call('admin/products','POST',{...input,confirmRealListing:true});const real=sql.prepare('SELECT sample,status,shop_id FROM products WHERE id=?').get(created.id) as any;assert.equal(real.sample,0);assert.equal(real.status,'pending');assert.equal(real.shop_id,shopId);assert.equal((sql.prepare("SELECT sample FROM products WHERE id='sample-1'").get() as any).sample,1);
+});

@@ -285,6 +285,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
    return {days,rows,activeCategories:settings.enabledCategories,metric:'Delivered item value before delivery, discounts, refunds and tax allocation; category uses current product classification.'};
   }
   if(route==='admin/products'&&method==='POST'){
+   if(body.sourceSampleId!==undefined){const source=await one('SELECT id FROM products WHERE id=? AND sample=1',text(body.sourceSampleId,'Sample product'));if(!source)throw new ApiError(404,'Sample product not found.');if(body.confirmRealListing!==true)throw new ApiError(400,'Confirm that the real listing has verified merchant data.');}
    const shopId=text(body.shopId,'Merchant'),s=await one("SELECT id FROM shops WHERE id=? AND status='approved' AND sample=0",shopId);
    if(!s)throw new ApiError(400,'Choose an approved real merchant before creating a product.');
    const p=productInput(body),id=uuid();assertProductEnabled(settings,p);assertCompleteListing(p);
@@ -292,7 +293,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   }
   if(path[1]==='stock'&&path[2]&&method==='PUT'){
    const stock=integer(body.stock,'Stock',0,100000),version=integer(body.version,'Product version',1,100000000);
-   const r=await db.batch([stmt('UPDATE products SET stock=?,version=version+1 WHERE id=? AND version=? AND sample=0',stock,path[2],version),audit('inventory.admin_updated',path[2])]);if(!r[0].meta.changes)throw new ApiError(409,'Stock changed or product is not editable. Refresh.');return {ok:true};
+   const r=await db.batch([stmt('UPDATE products SET stock=?,version=version+1 WHERE id=? AND version=?',stock,path[2],version),audit('inventory.admin_updated',path[2])]);if(!r[0].meta.changes)throw new ApiError(409,'Stock changed or product is not editable. Refresh.');return {ok:true};
   }
   if(route==='admin/operations'&&method==='GET'){
  const at=now(),yesterday=new Date(Date.now()-86400000).toISOString(),args=[...settings.enabledCategories,...settings.shoppingModes];
@@ -306,6 +307,15 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
    const counts=settings.enabledCategories.map(category=>{const rows=groups.filter(g=>g.category===category&&settings.shoppingModes.includes(g.mode));const real=rows.filter(g=>!g.sample);return {category,products:real.reduce((n,g)=>n+Number(g.count),0),published:real.filter(g=>g.status==='approved'&&g.shop_status==='approved').reduce((n,g)=>n+Number(g.count),0),pending:real.filter(g=>g.status==='pending').reduce((n,g)=>n+Number(g.count),0),lowStock:real.filter(g=>g.status==='approved'&&g.shop_status==='approved').reduce((n,g)=>n+Number(g.low_stock),0),samples:rows.filter(g=>g.sample).reduce((n,g)=>n+Number(g.count),0)}});
    return {settings,counts,groups,merchantShops:await all("SELECT id,name,city FROM shops WHERE status='approved' AND sample=0 ORDER BY name,id LIMIT 200")};
   }
+  if(route==='admin/samples/bulk'&&method==='POST'){
+   const entries=body.items;if(!Array.isArray(entries)||entries.length<1||entries.length>40)throw new ApiError(400,'Select 1 to 40 sample products.');
+   const ids=new Set<string>(),pairs:any[]=[];for(const entry of entries){const id=text(entry?.id,'Sample ID',1,100),version=integer(entry?.version,'Product version',1,100000000);if(ids.has(id))throw new ApiError(400,'Duplicate sample selection.');ids.add(id);pairs.push(id,version)}
+   const action=body.action;let field:string,value:any;if(action==='stock'){field='stock';value=integer(body.stock,'Stock',0,100000)}else if(['approved','rejected','archived'].includes(action)){field='status';value=action}else throw new ApiError(400,'Choose a supported sample action.');
+   const shopGuard=action==='approved'?" AND shop_id IN (SELECT id FROM shops WHERE status='approved' AND sample=1)":"";
+   const where='sample=1'+shopGuard+' AND ('+entries.map(()=>'(id=? AND version=?)').join(' OR ')+')';
+   const result=await db.batch([stmt('UPDATE products SET '+field+'=?,version=version+1 WHERE '+where,value,...pairs),audit('sample.bulk_'+action,'count:'+entries.length)]);
+   const changed=result[0].meta.changes;return {changed,skipped:entries.length-changed};
+  }
   if(route==='admin/catalogue'&&method==='GET'){
    const page=integer(Number(url.searchParams.get('page')||1),'Page',1,10000),limit=40,scope=url.searchParams.get('scope')||'active',category=url.searchParams.get('category')||'All',q=(url.searchParams.get('q')||'').trim().slice(0,120);
    if(!['active','all','inactive','samples'].includes(scope))throw new ApiError(400,'Invalid catalogue scope.');
@@ -317,7 +327,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
    const from=' FROM products p JOIN shops s ON s.id=p.shop_id'+where;const count=Number((await one('SELECT COUNT(*) AS n'+from,...args)).n);
    return {products:await all('SELECT p.*,s.name AS shop_name,s.status AS shop_status'+from+' ORDER BY p.created_at DESC,p.id LIMIT ? OFFSET ?',...args,limit,(page-1)*limit),page,pages:Math.max(1,Math.ceil(count/limit)),total:count};
   }
-  if(path[1]==='products'&&path[2]&&!path[3]&&method==='PUT'){const status=text(body.status,'Status');if(!['approved','rejected','archived'].includes(status))throw new ApiError(400,'Invalid product status.');const version=integer(body.version,'Product version',1,100000000),p=await one('SELECT p.*,s.status AS shop_status FROM products p JOIN shops s ON s.id=p.shop_id WHERE p.id=?',path[2]);if(!p)throw new ApiError(404,'Product not found.');if(status==='approved'&&p.shop_status!=='approved')throw new ApiError(409,'Approve the shop first.');if(status==='approved'&&p.category==='Books')assertCompleteListing(p);const r=await db.batch([stmt('UPDATE products SET status=?,version=version+1 WHERE id=? AND version=?',status,p.id,version),audit('product.'+status,p.id)]);if(!r[0].meta.changes)throw new ApiError(409,'Product changed. Refresh.');return {ok:true}}
+  if(path[1]==='products'&&path[2]&&!path[3]&&method==='PUT'){const status=text(body.status,'Status');if(!['approved','rejected','archived'].includes(status))throw new ApiError(400,'Invalid product status.');const version=integer(body.version,'Product version',1,100000000),p=await one('SELECT p.*,s.status AS shop_status FROM products p JOIN shops s ON s.id=p.shop_id WHERE p.id=?',path[2]);if(!p)throw new ApiError(404,'Product not found.');if(status==='approved'&&p.shop_status!=='approved')throw new ApiError(409,'Approve the shop first.');if(status==='approved'&&!p.sample&&p.category==='Books')assertCompleteListing(p);const r=await db.batch([stmt('UPDATE products SET status=?,version=version+1 WHERE id=? AND version=?',status,p.id,version),audit('product.'+status,p.id)]);if(!r[0].meta.changes)throw new ApiError(409,'Product changed. Refresh.');return {ok:true}}
   if(path[1]==='tickets'&&path[2]&&method==='PUT'){await db.batch([stmt("UPDATE tickets SET reply=?,status='resolved' WHERE id=?",text(body.reply,'Reply',5,2000),path[2]),audit('ticket.resolved',path[2])]);return {ok:true}}
   if(path[1]==='products'&&path[2]&&path[3]==='metal-price'&&method==='POST'){
    const p=await one("SELECT * FROM products WHERE id=? AND sample=0",path[2]);if(!p)throw new ApiError(404,'Merchant product not found.');
@@ -330,8 +340,8 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
    return {quote:q,ok:true};
   }
   if(path[1]==='products'&&path[2]&&path[3]==='edit'&&method==='PUT'){
-   const existing=await one('SELECT * FROM products WHERE id=?',path[2]);if(!existing||existing.sample)throw new ApiError(404,'Editable merchant product not found.');
-   const p=productInput(body);assertProductEnabled(settings,p);const version=integer(body.version,'Product version',1,100000000);
+   const existing=await one('SELECT * FROM products WHERE id=?',path[2]);if(!existing)throw new ApiError(404,'Editable product not found.');
+   const p=productInput(body,!!existing.sample);if(!existing.sample)assertProductEnabled(settings,p);const version=integer(body.version,'Product version',1,100000000);
    const r=await db.batch([stmt("UPDATE products SET name=?,category=?,description=?,size=?,price=?,mrp=?,stock=?,image=?,mode=?,specifications=?,variant_group=?,minimum=?,bulk_min=?,bulk_price=?,bulk_min2=?,bulk_price2=?,bulk_min3=?,bulk_price3=?,gallery=?,hsn=?,status='pending',version=version+1 WHERE id=? AND version=?",p.name,p.category,p.description,p.size,p.price,p.mrp,p.stock,p.image,p.mode,p.specifications,p.variantGroup,p.minimum,p.bulkMin,p.bulkPrice,p.bulkMin2,p.bulkPrice2,p.bulkMin3,p.bulkPrice3,p.gallery,p.hsn,existing.id,version),audit('product.admin_edited',existing.id)]);
    if(!r[0].meta.changes)throw new ApiError(409,'Product changed. Refresh before editing.');return {ok:true};
   }
