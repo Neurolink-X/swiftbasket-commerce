@@ -20,3 +20,5 @@ button:active:not(:disabled),a:active{opacity:.76}
 #checkout-dialog select:disabled{opacity:.65;cursor:progress}
 
 .sb-link-pending{width:14px;height:14px;flex-shrink:0;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;margin-left:auto}@media(prefers-reduced-motion:reduce){.sb-link-pending{animation:none;border-right-color:currentColor}}
+
+.sb-placeholder{background:linear-gradient(100deg,#e9edf0 30%,#f6f7f9 50%,#e9edf0 70%);background-size:220% 100%;animation:sb-shimmer 1.5s linear infinite}@keyframes sb-shimmer{to{background-position:-220% 0}}@media(prefers-reduced-motion:reduce){.sb-placeholder{animation:none}}
