@@ -35,7 +35,7 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single&&sectors.length===1?sectors[0]:settings.mode==='selected'?'selected':'multi'}" data-config-version="${settings.version}" data-theme-color="${theme}" data-theme-style="${settings.theme?.style||'auto'}" data-motion="${settings.promotions?.motion===false?"off":"on"}" data-layout="${experience.layout}" data-catalogue-title="${esc(experience.catalogue)}">`)
  .replace(/<div class="announcement">[\s\S]*?<\/div>/,`<div class="announcement">${brand} <span>Availability and delivery confirmed at checkout</span></div>`)
  .replace(/<div class="banner-tiles"[\s\S]*?<\/div>/,()=>hero.replaceAll('href="/category/','href="/shop/category/'))
- .replace(/<section class="benefit-strip">[\s\S]*?<\/section>/,'<section class="platform-intro"><strong>Shop with clarity</strong><p>Current stock · Server-checked totals · Available payment methods at checkout</p></section>')
+ .replace(/<section class="benefit-strip">[\s\S]*?<\/section>/,'<section class="platform-intro"><strong>Shop with clarity</strong><p>Current stock · Server-checked totals · Available payment methods at checkout</p><a class="filter real-catalogue-link" href="/shop/mode/all?real=1">Shop real merchant products →</a></section>')
  .replaceAll('href="./"','href="/"')
  .replace('<span class="logo-icon">s<span>', '<span class="logo-icon">'+esc(settings.brandName.charAt(0))+'<span>')
  .replace('aria-label="SwiftBasket home"',`aria-label="${brand} home"`)
