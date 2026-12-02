@@ -7,6 +7,7 @@ import './workspace-compact.css';
 import './customer-account.css';
 import './auth-verification.css';
 import './retail-typography.css';
+import './admin-dashboard.css';
 import '../public/store-loading.css';
 import '../public/store-loading-feedback.css';
 import '../public/interaction-focus.css';

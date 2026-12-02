@@ -1,4 +1,5 @@
 import {listingReports} from './listing-reports';
+import {adminInsights,adminCustomers} from './admin-insights';
 import {sellerTransfers} from './seller-transfers';
 import {supportConversations} from './support-conversations';
 import {catalogueSearch,searchIntent} from './catalogue-search';
@@ -328,6 +329,8 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
  }
  if(path[0]==='admin'){
   mustAdmin();
+  if(route==='admin/insights'&&method==='GET')return adminInsights(db,url);
+  if(route==='admin/customers'&&method==='GET')return adminCustomers(db,url);
   if(route==='admin/vendors'&&method==='GET')return managementPage(db,url,'shops');
   if(route==='admin/order-list'&&method==='GET')return managementPage(db,url,'orders');
   if(route==='admin/platform'&&method==='GET')return {settings,industries};
