@@ -76,3 +76,8 @@ No browser data store substitutes for real orders. The preview catalogue is read
 ## Still required before real commerce
 
 Verified merchants/catalogue, real delivery operations, full hosted multi-user E2E, email delivery setup, backup/restore drill, load testing, returns/refunds and settlement processes, variant/SKU management and compliant invoices. Source and tests do not prove real cash collection or real fulfilment.
+
+## Manual UPI release
+QR and amount-filled UPI links are shown after merchant checkout and in customer orders. The original supplied QR is static: customers must enter the exact order amount when scanning. Reference submission is not proof of receipt; only the owner can reconcile the exact bank amount. Fulfilment stays blocked until verification. Submitted payments received after cancellation are flagged for manual refund. No gateway or automatic refunds/payouts are enabled.
+
+Production enables manual UPI only when COMMERCE_OWNER_EMAIL is configured. Confirm this email with the owner before enabling collection. Never use user-editable metadata for admin permissions. Sample products remain demo-only. The /help page explains delivery coverage, manual payments, cancellations and support. Batch release changes into one deployment after checks; avoid per-file deployments.
