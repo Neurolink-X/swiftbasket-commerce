@@ -1,0 +1,3 @@
+import ImageCompressor from '../../../components/image-compressor';
+export const metadata={title:'Free private product photo compressor',description:'Reduce product photo size in your browser without uploading it to a server.'};
+export default function Page(){return <main className="workspace-content" style={{maxWidth:760,margin:'auto'}}><a href="/seller?tab=products" className="secondary">Back to seller catalogue</a><h1>Product photo tools</h1><ImageCompressor/><section className="panel"><h2>Recommended photo checklist</h2><p>Use good light, a simple background, the actual product and a square frame around 800 × 800 pixels. Keep labels readable. Do not use stock images that misrepresent your product.</p></section></main>}
