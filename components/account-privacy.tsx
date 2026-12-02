@@ -1,7 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {saveAccountFile} from './account-downloads';
-const categories=[['profile','Profile'],['addresses','Addresses'],['orders','Orders'],['items','Order items'],['fulfilments','Fulfilments'],['events','Order events'],['payments','Payment claims'],['favourites','Wishlist'],['cart','Cart'],['support','Support requests'],['support_messages','Support conversation messages'],['returns','Returns'],['quotations','Trade quotations'],['business','Business profile'],['reviews','Reviews']];
+const categories=[['profile','Profile'],['addresses','Addresses'],['orders','Orders'],['items','Order items'],['fulfilments','Fulfilments'],['events','Order events'],['payments','Payment claims'],['favourites','Wishlist'],['cart','Cart'],['support','Support requests'],['support_messages','Support conversation messages'],['product_requests','Product requests'],['returns','Returns'],['quotations','Trade quotations'],['business','Business profile'],['reviews','Reviews']];
 export default function AccountPrivacy(){
  const [kind,setKind]=useState('profile'),[page,setPage]=useState(1),[more,setMore]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[confirm,setConfirm]=useState(false),[sent,setSent]=useState(false);
  async function request(path:string,body?:unknown){const r=await fetch('/api/'+path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}

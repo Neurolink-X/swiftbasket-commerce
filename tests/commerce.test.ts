@@ -393,3 +393,23 @@ test('support conversation history remains private, supports follow-ups and reop
  assert.equal((await call('account/export?kind=support_messages','GET',{},other)).records.length,0);
  assert.equal((await call('admin/ticket-conversations?status=resolved')).items.length,0);
 });
+
+test('seller request offer picker excludes other merchants, unavailable stock and wrong delivery PIN',async()=>{
+ const a=await registerAndApprove(seller),b=await registerAndApprove(other);
+ const eligible=await product(seller,{name:'Eligible rice',stock:10}),low=await product(seller,{name:'Low rice stock',stock:1});
+ await product(other,{name:'Other merchant rice',stock:20});
+ const request=await call('account/product-requests','POST',{category:'Groceries',title:'Rice',details:'Need rice for a family order',quantity:3,pin:'201301'},buyer);
+ const row=(await call('admin/product-requests')).items.find((p:any)=>p.id===request.id);
+ await call('admin/product-requests/'+request.id,'PUT',{action:'assign',shopId:a,version:row.version});
+ const result=await call('seller/product-requests/'+request.id,'GET',{},seller);
+ assert.deepEqual(result.items.map((p:any)=>p.id),[eligible]);assert.ok(!result.items.some((p:any)=>p.id===low));
+ await denied(()=>call('seller/product-requests/'+request.id,'GET',{},other),404);
+ assert.equal((await call('seller/product-requests/'+request.id+'?q=unmatched','GET',{},seller)).items.length,0);
+ const wrong=await call('account/product-requests','POST',{category:'Groceries',title:'Rice elsewhere',details:'Need rice at another address',quantity:3,pin:'208027'},buyer);
+ const r2=(await call('admin/product-requests')).items.find((p:any)=>p.id===wrong.id);
+ await call('admin/product-requests/'+wrong.id,'PUT',{action:'assign',shopId:a,version:r2.version});
+ assert.equal((await call('seller/product-requests/'+wrong.id,'GET',{},seller)).items.length,0);
+ assert.equal((await call('account/export?kind=product_requests','GET',{},buyer)).records.length,2);
+ assert.equal((await call('account/export?kind=product_requests','GET',{},other)).records.length,0);
+ assert.ok((await call('account/notifications','GET',{},buyer)).items.some((x:any)=>x.kind==='product_request'));
+});
