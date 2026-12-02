@@ -6,8 +6,8 @@ Frontend and backend run as standard Next.js on a **separate Vercel project**. T
 
 ## Included
 
-- 12 shopping categories and dedicated clothes, electronics and beauty collections
-- 40 explicitly illustrative preview products; approved merchant products come from PostgreSQL once connected
+- 25 supported categories (12 enabled by default) and dedicated clothes, electronics and beauty collections
+- 66 explicitly illustrative sample products; approved merchant products come from PostgreSQL once connected
 - Customer accounts, saved addresses, database basket/wishlist, order history and per-shop fulfilment tracking
 - Shop registration/approval, product moderation, inventory version checks and product-photo upload to Supabase
 - Admin shop/product review, orders, coupons, support conversations, activity log and COD collection recording
@@ -188,3 +188,6 @@ Admin configuration preview includes the actual active category grouping and cur
 Email/password, verified email-code sign-in (existing accounts only), signup confirmation, resend with 60-second UI cooldown, recovery and safe workspace redirects. Server verifies email and checks owner identity/merchant approval; no role assigned from client metadata. Seller mutations now centrally require approved merchant except initial registration. Profile name persists in accounts; email is read-only verified provider identity. Account tabs fetch only their required data, profile summary and address editing are user-scoped. No phone OTP. Branded templates in supabase/email-templates are installation assets only: configure custom SMTP in the isolated project, verified sender/domain and SPF/DKIM/DMARC; set Site URL https://swiftbasket-commerce.vercel.app and exact allowed callback URLs; confirm email on, disable phone provider. Install template HTML in Auth > Email Templates after SMTP is configured. Provider configuration is not changed by a Git commit. Test delivery to a real external address, code/link confirmation, reset and role isolation before production approval. Never commit SMTP secrets.
 
 Account order and wishlist links open the exact product; signed-out workspace login preserves the requested tab. Checkout saved-address selection refreshes from the owned server records, pre-fills the saved profile name, and clears stale quote on address change while allowing delivery-slot selection without destroying the reviewed quote. Explicit session-missing is signed-out, temporary auth failures are not. Sign-out reports provider failure rather than pretending success.
+
+### Catalogue and checkout isolation audit
+Admin → Catalogue & inventory → Manage samples supports edit, stock, publication and bulk actions. Copying a sample creates a new pending merchant SKU with verified details; sample identity and order history never change. Default storefront enables 12 categories; the seed covers all 25. Seed initialization no longer creates a promotional coupon. Existing active coupons are preserved and require owner review. Production checkout rejects mixed demo/merchant baskets and disallows sandbox payment for real products, including direct API calls. Existing merchant sandbox orders cannot progress to dispatch and may be cancelled to restore stock. The test harness explicitly opts into sandbox for isolated test fixtures; the production API does not. Missing-database preview remains read-only.

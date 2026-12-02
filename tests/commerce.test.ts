@@ -9,7 +9,7 @@ import {ApiError} from '../lib/domain';
 let sql:DatabaseSync,db:any;
 const owner={userId:'owner',email:'owner@example.test',displayName:'Owner'},seller={userId:'seller',email:'seller@example.test',displayName:'Seller'},buyer={userId:'buyer',email:'buyer@example.test',displayName:'Buyer'},other={userId:'other',email:'other@example.test',displayName:'Other'};
 function binding(database:DatabaseSync){const prepare=(query:string)=>{let args:any[]=[];return {bind(...values:any[]){args=values;return this},async first(){return database.prepare(query).get(...args)||null},async all(){return {results:database.prepare(query).all(...args)}},async run(){const r=database.prepare(query).run(...args);return {success:true,meta:{changes:Number(r.changes)}}},execute(){const r=database.prepare(query).run(...args);return {success:true,meta:{changes:Number(r.changes)}}}}};return {prepare,async batch(writes:any[]){database.exec('BEGIN IMMEDIATE');try{const r=writes.map(w=>w.execute());database.exec('COMMIT');return r}catch(e){database.exec('ROLLBACK');throw e}}}}
-async function call(path:string,method='GET',body:any={},identity:any=owner,extra:any={}){return handleCommerce(new Request('https://commerce.test/api/'+path,{method,headers:method==='GET'?{}:{origin:'https://commerce.test','content-type':'application/json',...extra},body:method==='GET'?undefined:JSON.stringify(body)}),path.split('?')[0].split('/'),{db,identity,ownerEmail:owner.email,manualUpiEnabled:true}) as Promise<any>}
+async function call(path:string,method='GET',body:any={},identity:any=owner,extra:any={},allowMerchantSandbox=true){return handleCommerce(new Request('https://commerce.test/api/'+path,{method,headers:method==='GET'?{}:{origin:'https://commerce.test','content-type':'application/json',...extra},body:method==='GET'?undefined:JSON.stringify(body)}),path.split('?')[0].split('/'),{db,identity,ownerEmail:owner.email,manualUpiEnabled:true,allowMerchantSandbox}) as Promise<any>}
 async function denied(fn:()=>Promise<unknown>,status:number){await assert.rejects(fn,(e:any)=>e instanceof ApiError&&e.status===status)}
 const scalar=(query:string)=>(sql.prepare(query).get() as any).n;
 async function registerAndApprove(actor=seller){await call('seller/register','POST',{name:'Test shop',phone:'9999999999',city:'Noida',pin:'201301'},actor);const s:any=sql.prepare('SELECT * FROM shops WHERE owner_id=?').get(actor.userId);await call('admin/shops/'+s.id,'PUT',{status:'approved'});return s.id}
@@ -324,4 +324,20 @@ test('real listing from sample requires real merchant data and leaves sample his
  await denied(()=>call('admin/products','POST',{...input,confirmRealListing:true,shopId:'sample-shop'}),400);
  await denied(()=>call('admin/products','POST',{...input,confirmRealListing:true,image:'/sample-art/books.svg'}),400);
  const created=await call('admin/products','POST',{...input,confirmRealListing:true});const real=sql.prepare('SELECT sample,status,shop_id FROM products WHERE id=?').get(created.id) as any;assert.equal(real.sample,0);assert.equal(real.status,'pending');assert.equal(real.shop_id,shopId);assert.equal((sql.prepare("SELECT sample FROM products WHERE id='sample-1'").get() as any).sample,1);
+});
+
+test('production checkout separates merchant and demo payment and inventory',async()=>{
+ await registerAndApprove();const id=await product();await cart(id,1);
+ const prod=(path:string,method='GET',body:any={})=>call(path,method,body,buyer,{},false);
+ const q=await prod('checkout/quote','POST',{});assert.deepEqual(q.paymentMethods,['cod','manual_upi']);
+ const details={idempotencyKey:crypto.randomUUID(),recipient:'Test Buyer',address:'123 Example Street',pin:'201301',expectedTotal:q.total};
+ await denied(()=>prod('checkout','POST',{...details,paymentMethod:'sandbox'}),400);await denied(()=>prod('checkout','POST',details),400);
+ assert.equal(scalar('SELECT COUNT(*) n FROM orders'),0);assert.equal((sql.prepare('SELECT stock FROM products WHERE id=?').get(id) as any).stock,3);
+ await call('admin/seed','POST');assert.equal((await call('offers')).offers.length,0);
+ await cart('sample-1',1);await denied(()=>prod('checkout/quote','POST',{}),409);await denied(()=>prod('checkout','POST',{...details,paymentMethod:'cod'}),409);
+ await cart(id,0);assert.deepEqual((await prod('checkout/quote','POST',{})).paymentMethods,['sandbox']);
+ await cart('sample-1',0);await cart(id,1);const o=await checkout(buyer,crypto.randomUUID(),{paymentMethod:'sandbox'});const f=(sql.prepare('SELECT id FROM fulfilments WHERE order_id=?').get(o.id) as any).id;
+ await denied(()=>call('seller/fulfilments/'+f,'PUT',{status:'accepted'},seller,{},false),409);
+ await denied(()=>call('admin/fulfilments/'+f,'PUT',{status:'accepted'},owner,{},false),409);
+ await call('admin/fulfilments/'+f,'PUT',{status:'cancelled'},owner,{},false);assert.equal((sql.prepare('SELECT stock FROM products WHERE id=?').get(id) as any).stock,3);
 });
