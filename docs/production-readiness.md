@@ -4,3 +4,6 @@
 - Transfer records document externally completed transfers only. No payable calculation, automated payout, GST/TDS/TCS, split transfers or reversal. One unique reference per fulfilment. Late returns and corrections need manual reconciliation.
 - Benchmark representative data at 10k and 100k SKUs and concurrent checkout; report p95/p99 and browser Core Web Vitals. Never run destructive load tests on production.
 - Pending: delegated staff access, statutory invoice and tax classification, actual courier contract and tracking, real inventory, verified production upload, restore drill and production load test. No claim of completion.
+
+### Full UPI refund reconciliation
+Reapply `supabase/price-history-transfers.sql` before deploying the refund ledger release. The additive `order_refund_records` table records only confirmed full bank refunds of fully cancelled, verified UPI orders. It is server-only (RLS enabled, public grants revoked). Partial refunds, gateway transfers and returns settlements are not automated. Do not deploy until the migration and health check pass.

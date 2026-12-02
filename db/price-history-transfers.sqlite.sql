@@ -5,3 +5,5 @@ CREATE INDEX IF NOT EXISTS seller_transfers_shop_idx ON seller_transfer_records(
 INSERT OR IGNORE INTO product_price_history SELECT id,version,price,strftime('%Y-%m-%dT%H:%M:%fZ','now') FROM products WHERE sample=0 AND status='approved';
 CREATE TRIGGER IF NOT EXISTS price_history_insert AFTER INSERT ON products WHEN NEW.sample=0 AND NEW.status='approved' BEGIN INSERT OR IGNORE INTO product_price_history VALUES(NEW.id,NEW.version,NEW.price,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
 CREATE TRIGGER IF NOT EXISTS price_history_update AFTER UPDATE ON products WHEN NEW.sample=0 AND NEW.status='approved' AND (OLD.status!='approved' OR OLD.price!=NEW.price) BEGIN INSERT OR IGNORE INTO product_price_history VALUES(NEW.id,NEW.version,NEW.price,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
+
+CREATE TABLE IF NOT EXISTS order_refund_records(order_id TEXT PRIMARY KEY REFERENCES orders(id),amount BIGINT NOT NULL CHECK(amount>0),reference TEXT NOT NULL UNIQUE,note TEXT NOT NULL,recorded_by TEXT NOT NULL REFERENCES accounts(id),recorded_at TEXT NOT NULL);

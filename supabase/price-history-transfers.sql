@@ -20,4 +20,7 @@ END $$;
 DROP TRIGGER IF EXISTS capture_published_price_trigger ON products;
 CREATE TRIGGER capture_published_price_trigger AFTER INSERT OR UPDATE OF status,price ON products FOR EACH ROW EXECUTE FUNCTION swiftbasket.capture_published_price();
 REVOKE EXECUTE ON FUNCTION swiftbasket.capture_published_price() FROM PUBLIC,anon,authenticated;
+CREATE TABLE IF NOT EXISTS order_refund_records(order_id TEXT PRIMARY KEY REFERENCES orders(id),amount BIGINT NOT NULL CHECK(amount>0),reference TEXT NOT NULL UNIQUE,note TEXT NOT NULL,recorded_by TEXT NOT NULL REFERENCES accounts(id),recorded_at TEXT NOT NULL);
+ALTER TABLE order_refund_records ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON order_refund_records FROM PUBLIC,anon,authenticated;
 RESET search_path;
