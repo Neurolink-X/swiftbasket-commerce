@@ -10,6 +10,7 @@ const exportsByKind={
  payments:'SELECT id,order_id,reference,amount,status,note,created_at,reviewed_at FROM payment_claims WHERE user_id=? ORDER BY created_at DESC,id',
  favourites:'SELECT product_id FROM wishlists WHERE user_id=? ORDER BY product_id',
  cart:'SELECT product_id,quantity FROM carts WHERE user_id=? ORDER BY product_id',
+ listing_reports:'SELECT id,product_id,product_name,reason,details,status,note,created_at,updated_at FROM listing_reports WHERE reporter_id=? ORDER BY created_at DESC,id',
  product_requests:'SELECT id,category,title,details,quantity,pin,product_id,response,status,created_at,updated_at FROM product_requests WHERE buyer_id=? ORDER BY updated_at DESC,id',
  support_messages:'SELECT m.id,m.ticket_id,m.author_role,m.body,m.resulting_status,m.created_at FROM ticket_messages m JOIN tickets t ON t.id=m.ticket_id WHERE t.user_id=? ORDER BY m.created_at DESC,m.id',
  support:'SELECT id,subject,body,status,reply,created_at FROM tickets WHERE user_id=? ORDER BY created_at DESC,id',
