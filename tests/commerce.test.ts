@@ -463,3 +463,5 @@ test('listing reports preserve privacy, reject duplicate reports and require act
  assert.equal((await call('account/export?kind=listing_reports','GET',{},other)).records.length,0);
  await denied(()=>call('account/listing-reports','POST',body,buyer),404);
 });
+
+test('sign-in resumes listing report, support ticket and product request without arbitrary redirect parameters',async()=>{const {accountResumeHref}=await import('../lib/account-navigation');const {authDestination}=await import('../lib/auth-flow');assert.equal(authDestination(accountResumeHref('listing-reports','?product=test-123&next=https://evil.example')),'/account/listing-reports?product=test-123');assert.equal(accountResumeHref('support','?ticket=abc-123'),'/account/support?ticket=abc-123');assert.equal(accountResumeHref('product-requests','?title=Rice&pin=201301'),'/account/product-requests?title=Rice&pin=201301');assert.equal(accountResumeHref('orders','?order=//evil.example'),'/account/orders')});
