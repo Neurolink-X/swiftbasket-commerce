@@ -3,7 +3,7 @@ CREATE UNIQUE INDEX orders_trade_request_unique ON orders(trade_request_id);
 ALTER TABLE fulfilments ADD COLUMN carrier text NOT NULL DEFAULT '';
 ALTER TABLE fulfilments ADD COLUMN tracking_reference text NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS return_requests(
- id text PRIMARY KEY,order_item_id text NOT NULL UNIQUE REFERENCES order_items(id),order_id text NOT NULL REFERENCES orders(id),buyer_id text NOT NULL REFERENCES accounts(id),shop_id text NOT NULL REFERENCES shops(id),product_name text NOT NULL,quantity integer NOT NULL CHECK(quantity>0),kind text NOT NULL CHECK(kind IN ('return','exchange','damaged','missing')),reason text NOT NULL,status text NOT NULL CHECK(status IN ('requested','approved','received','rejected','resolved')),note text NOT NULL DEFAULT '',version integer NOT NULL DEFAULT 1,created_at text NOT NULL,updated_at text NOT NULL
+ id text PRIMARY KEY,order_item_id text NOT NULL UNIQUE REFERENCES order_items(id),order_id text NOT NULL REFERENCES orders(id),buyer_id text NOT NULL REFERENCES accounts(id),shop_id text NOT NULL REFERENCES shops(id),product_name text NOT NULL,quantity integer NOT NULL CHECK(quantity>0),kind text NOT NULL CHECK(kind IN ('return','exchange','damaged','missing','wrong','defective','not_as_described','late')),reason text NOT NULL,status text NOT NULL CHECK(status IN ('requested','approved','received','rejected','resolved')),note text NOT NULL DEFAULT '',version integer NOT NULL DEFAULT 1,created_at text NOT NULL,updated_at text NOT NULL
 );
 CREATE INDEX IF NOT EXISTS return_requests_buyer_idx ON return_requests(buyer_id,created_at);
 CREATE INDEX IF NOT EXISTS return_requests_shop_idx ON return_requests(shop_id,created_at);
