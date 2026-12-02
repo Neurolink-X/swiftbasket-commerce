@@ -1,8 +1,10 @@
 import {seedProducts,sampleBoxSpecs} from './seed-products';
 import {defaultPlatform,productEnabled,sectorGroups} from './platform';
+import {catalogueSchema} from './product-specifications';
 /** Explicit read-only preview while the NEW isolated database has not been configured. Never a fallback for DB failures. */
 export function previewCatalogue(request:Request,path:string[]){
  const url=new URL(request.url),products=seedProducts.map(p=>({...p,id:'sample-'+p.id,price:p.price*100,mrp:p.mrp*100,stock:50,specifications:JSON.stringify(sampleBoxSpecs[p.id]||{}),sample:1,previewOnly:true,status:'approved',description:'Read-only preview product. No real order or payment is available before database setup.',shop_name:'Sample catalogue',rating:null,review_count:0}));
+ if(path.join('/')==='catalogue/schema'){const category=url.searchParams.get('category');if(category&&!defaultPlatform.enabledCategories.includes(category))return null;return {version:defaultPlatform.version,categories:catalogueSchema(category?[category]:defaultPlatform.enabledCategories,defaultPlatform.shoppingModes),setupPending:true};}
  if(path.join('/')==='boxes/suppliers')return {items:[],page:1,hasMore:false,setupPending:true};
  if(path.join('/')==='vendors')return {items:[],page:1,hasMore:false,setupPending:true};
  if(path.join('/')==='product-clips')return {items:[],setupPending:true};

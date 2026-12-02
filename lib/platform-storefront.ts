@@ -5,6 +5,7 @@ import {experienceFor} from './industry-experience';
 import {merchandising} from './sector-merchandising';
 import {homeHero,departmentVisual,shoppingActivities,campaignShelf,promotionWidgets} from './home-merchandising';
 import {storeFooter} from './store-footer';
+import {catalogueSchema} from './product-specifications';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
 
 import {currentTheme,themeCss} from './store-theme';
@@ -88,5 +89,6 @@ export function platformStorefront(settings:PlatformSettings){
  if(!quick)html=hideMode(html,'quick');
  if(!shop)html=hideMode(html,'shop');
  if(!(quick&&shop))html=html.replace('<nav class="mode-nav"','<nav class="mode-nav" hidden');
- return html.replace('<script src="/store.js"></script>',()=>'<script defer src="/store.js"></script>'+(settings.promotions?.motion===false?'':'<script defer src="/store-motion.js"></script>')).replace('width=device-width,initial-scale=1','width=device-width,initial-scale=1,viewport-fit=cover');
+ const schema=JSON.stringify(catalogueSchema(settings.enabledCategories,settings.shoppingModes)).replace(/</g,'\\u003c');
+ return html.replace('<script src="/store.js"></script>',()=>'<script type="application/json" id="catalogue-schema">'+schema+'</script>'+'<script defer src="/store.js"></script>'+(settings.promotions?.motion===false?'':'<script defer src="/store-motion.js"></script>')).replace('width=device-width,initial-scale=1','width=device-width,initial-scale=1,viewport-fit=cover');
 }

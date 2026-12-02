@@ -43,3 +43,15 @@ export function missingSpecs(category:string,raw:unknown){const specs=readSpecs(
 
 export function listingUnit(category:string){if(category==='Books')return {label:'Edition / binding label',example:'Paperback · English · 2025 edition'};if(category==='Corrugated boxes')return {label:'Selling unit / pack description',example:'Pack of 10 boxes · 30 × 20 × 15 cm'};if(wholesaleCategory(category))return {label:'Selling unit / pack description',example:'Pack of 50 pieces'};if(category==='Fashion'||category==='Footwear')return {label:'Variant / size label',example:'M · Navy'};if(category==='Jewellery')return {label:'Size / piece description',example:'Ring size 12 · 1 piece'};if(['Groceries','Dairy & breakfast','Snacks & drinks'].includes(category))return {label:'Selling pack / net quantity',example:'500 g pack'};return {label:'Selling unit / variant description',example:'1 piece · Standard'};}
 export function listingMode(category:string,modes:string[],existing?:string){if(existing&&modes.includes(existing))return existing;const preferred=['Groceries','Dairy & breakfast','Snacks & drinks'].includes(category)?'quick':'shop';return modes.includes(preferred)?preferred:modes[0]||'';}
+
+/** Customer facets use the exact same keys and labels as seller listing forms.
+ * Free-form fields accept exact seller values rather than inventing catalogue availability. */
+const suggested:Record<string,string[]>={size:['XS','S','M','L','XL','XXL','6','7','8','9','10','11'],colour:['Black','White','Navy','Blue','Red'],metal:['Gold','Silver','Platinum'],purity:['18K','22K','24K','925']};
+const facetPriority:Record<string,string[]>={Fashion:['audience','size','colour','material','type'],Footwear:['audience','size','colour','sizeSystem','type'],Books:['genre','format','language','condition','author'],Jewellery:['metal','purity','type','weight','size'],'Corrugated boxes':['ply','dimensionBasis','length','width','height'],'Packaging supplies':['material','pack','length','width'],'Disposable plates':['material','diameter','pack']};
+export function catalogueSchema(categories:string[],modes:string[]){
+ return Object.fromEntries(categories.filter(c=>Object.hasOwn(specFields,c)).map(category=>{
+  const fields=specFields[category],keys=facetPriority[category]||requiredSpecs[category]||[];
+  const facets=keys.map(key=>fields.find(f=>f.key===key)).filter((f):f is SpecField=>!!f).map(f=>({key:f.key,label:f.label,options:f.options||suggested[f.key]||[],fixed:!!f.options}));
+  return [category,{fields,required:requiredSpecs[category]||[],facets,unit:listingUnit(category),modes:category==='Books'?modes.filter(m=>m==='shop'):modes,wholesale:wholesaleCategory(category)}];
+ }));
+}
