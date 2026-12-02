@@ -48,6 +48,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
  let where="p.status='approved' AND s.status='approved' AND p.sample=0 AND p.stock>=p.minimum AND p.category IN ("+settings.enabledCategories.map(()=>'?').join(',')+") AND p.mode IN ("+settings.shoppingModes.map(()=>'?').join(',')+")";
  if(category&&category!=='All'){if(!settings.enabledCategories.includes(category))return {items:[]};where+=' AND p.category=?';args.push(category)}
  if(postal){where+=" AND (p.mode!='quick' OR s.pin=?)";args.push(pin(postal))}else where+=" AND p.mode!='quick'";
+ const viewed=(url.searchParams.get('viewed')||'').split(',').filter(id=>/^[A-Za-z0-9_-]{1,100}$/.test(id)).slice(0,12);if(url.searchParams.has('viewed')){if(!viewed.length)return {items:[]};where+=' AND p.id IN ('+viewed.map(()=>'?').join(',')+')';args.push(...viewed)}
  if(exclude.length){where+=' AND p.id NOT IN ('+exclude.map(()=>'?').join(',')+')';args.push(...exclude)}
  return {items:await all("SELECT p.id,p.name,p.category,p.size,p.price,p.stock,p.minimum,p.image,p.mode FROM products p JOIN shops s ON s.id=p.shop_id WHERE "+where+" ORDER BY p.created_at DESC,p.id LIMIT ?",...args,limit)};
  }
@@ -209,7 +210,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   mustAdmin();
   if(route==='admin/platform'&&method==='GET')return {settings,industries};
   if(route==='admin/platform'&&method==='PUT'){
-   const next=validatePlatform({...body,theme:body.theme??settings.theme,heroImages:body.heroImages??settings.heroImages});const value=JSON.stringify({...next,version:next.version+1});
+   const next=validatePlatform({...body,theme:body.theme??settings.theme,campaigns:body.campaigns??settings.campaigns,heroImages:body.heroImages??settings.heroImages});const value=JSON.stringify({...next,version:next.version+1});
    const write=next.version===0?stmt("INSERT INTO platform_settings(id,value,version) VALUES('storefront',?,1) ON CONFLICT(id) DO NOTHING",value):stmt("UPDATE platform_settings SET value=?,version=version+1 WHERE id='storefront' AND version=?",value,next.version);
    const result=await db.batch([write]);if(!result[0].meta.changes)throw new ApiError(409,'Platform settings changed in another session. Refresh before saving.');await audit('platform.configuration_saved','storefront').run();return {settings:await readPlatform(db)};
   }

@@ -142,3 +142,6 @@ All storefront, SEO landing pages, account, seller and admin styles use shrink-s
 
 ### Theme control
 Owner-configured manual brand colour or deterministic weekly rotation using 2–8 validated hex colours, with Monday midnight IST boundaries. No scheduler, database schema migration or redeployment is needed for a weekly colour change. Existing settings JSON/versioning and audit apply. Theme tokens are resolved per fresh server request for public and workspace pages; open pages update on refresh. Semantic payment/order statuses are not recoloured.
+
+### Campaign and recent browsing
+Owner-configured collection banners activate/expire on inclusive IST dates and are hidden when their category is disabled. Swipeable carousel uses native scrolling; no timer, fake discounts or external links. Recent views retain up to eight product IDs locally for 30 days, with clear-history action and current server-approved stock/PIN filtering; no sample items or remote browsing profiles. No live coupon claim or delivery promise is manufactured.

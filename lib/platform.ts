@@ -1,4 +1,5 @@
 import {ApiError,categories,text,integer,mediaUrl} from './domain';
+import {validateCampaigns,type Campaign} from './home-campaigns';
 import {defaultTheme,hexColor,type ThemeSettings} from './store-theme';
 import type {DatabaseBinding} from './database';
 export const industries={
@@ -16,7 +17,7 @@ export const industries={
  pets:{label:'Pet supplies',categories:['Pet supplies'],headline:'Little things for your best friend.',tagline:'Explore everyday care and supplies for pets.',accent:'#6b533c'}
 };
 export type Sector=keyof typeof industries;
-export type PlatformSettings={version:number;mode:'multi'|'single'|'selected';industry:Sector;selectedSectors?:Sector[];brandName:string;headline:string;tagline:string;accent:string;enabledCategories:string[];shoppingModes:string[];theme?:ThemeSettings;heroImages?:Partial<Record<Sector|'multi',string>>};
+export type PlatformSettings={version:number;mode:'multi'|'single'|'selected';industry:Sector;selectedSectors?:Sector[];brandName:string;headline:string;tagline:string;accent:string;enabledCategories:string[];shoppingModes:string[];theme?:ThemeSettings;campaigns?:Campaign[];heroImages?:Partial<Record<Sector|'multi',string>>};
 export const defaultPlatform:PlatformSettings={version:0,mode:'multi',industry:'grocery',brandName:'SwiftBasket',headline:'Fresh essentials. More possibilities.',tagline:'Explore groceries, fashion, electronics and beauty in one basket.',accent:'#18664b',enabledCategories:categories.slice(0,12),shoppingModes:['quick','shop']};
 export const sectorKeys=Object.keys(industries) as Sector[];
 export function sectorCategories(sectors:Sector[]){return [...new Set(sectors.flatMap(s=>industries[s].categories))]}
@@ -51,7 +52,7 @@ export function validatePlatform(b:any):PlatformSettings{
  if(typeof b.accent!=='string'||!/^#[0-9a-fA-F]{6}$/.test(b.accent))throw new ApiError(400,'Choose a six-digit hex brand colour.');
  const heroImages:Partial<Record<Sector|'multi',string>>={};if(b.heroImages!==undefined){if(!b.heroImages||typeof b.heroImages!=='object'||Array.isArray(b.heroImages))throw new ApiError(400,'Invalid hero image settings.');for(const [key,value] of Object.entries(b.heroImages)){if(key!=='multi'&&!Object.hasOwn(industries,key))throw new ApiError(400,'Invalid hero image sector.');if(value)heroImages[key as Sector|'multi']=mediaUrl(value)}}
  let theme:ThemeSettings=defaultTheme;if(b.theme!==undefined){if(!b.theme||!['manual','weekly'].includes(b.theme.mode)||!Array.isArray(b.theme.colors)||b.theme.colors.length<2||b.theme.colors.length>8||!b.theme.colors.every(hexColor))throw new ApiError(400,'Choose manual or weekly theme with 2–8 valid colours.');const colors=[...new Set<string>(b.theme.colors.map((c:string)=>c.toLowerCase()))];if(colors.length<2)throw new ApiError(400,'Choose at least two different colours.');theme={mode:b.theme.mode,colors}}
- return {heroImages,theme,version:integer(b.version,'Settings version',0,100000000),mode:b.mode,industry,...(selectedSectors?{selectedSectors}:{}),brandName:text(b.brandName,'Brand name',2,60),headline:text(b.headline,'Headline',3,100),tagline:text(b.tagline,'Tagline',3,180),accent:b.accent,enabledCategories,shoppingModes:[...new Set<string>(b.shoppingModes)]};
+ return {heroImages,theme,campaigns:validateCampaigns(b.campaigns),version:integer(b.version,'Settings version',0,100000000),mode:b.mode,industry,...(selectedSectors?{selectedSectors}:{}),brandName:text(b.brandName,'Brand name',2,60),headline:text(b.headline,'Headline',3,100),tagline:text(b.tagline,'Tagline',3,180),accent:b.accent,enabledCategories,shoppingModes:[...new Set<string>(b.shoppingModes)]};
 }
 export async function readPlatform(db:DatabaseBinding):Promise<PlatformSettings>{const row=await db.prepare("SELECT value,version FROM platform_settings WHERE id='storefront'").first() as any;if(!row)return {...defaultPlatform};return {...validatePlatform({...JSON.parse(row.value),version:Number(row.version)})}}
 export const productEnabled=(settings:PlatformSettings,p:{category:string;mode:string})=>settings.enabledCategories.includes(p.category)&&settings.shoppingModes.includes(p.mode);

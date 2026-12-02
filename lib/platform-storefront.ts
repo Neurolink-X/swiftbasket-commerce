@@ -2,7 +2,7 @@ import {STORE_HTML} from './storefront';
 import {activeSectors,industries,type PlatformSettings} from './platform';
 import {experienceFor} from './industry-experience';
 import {merchandising} from './sector-merchandising';
-import {homeHero,departmentVisual,shoppingActivities} from './home-merchandising';
+import {homeHero,departmentVisual,shoppingActivities,campaignShelf} from './home-merchandising';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
 const icons:Record<string,string>={'Fashion':'👕','Groceries':'🥑','Dairy & breakfast':'🥛','Snacks & drinks':'🍿','Electronics':'🎧','Mobiles & accessories':'📱','Appliances':'☕','Beauty':'🧴','Home & living':'🏡','Corrugated boxes':'📦','Packaging supplies':'🧰','Disposable plates':'🍽️','Gifts':'🎁','Personalised gifts':'💌','Flowers & occasions':'💐','Jewellery':'💎','Watches & accessories':'⌚','Footwear':'👟','Bags & accessories':'👜','Travel & more':'🎒','Sports & fitness':'🏸','Books & toys':'📚','Stationery & craft':'✏️','Pet supplies':'🐾'};
 import {currentTheme,themeCss} from './store-theme';
@@ -50,7 +50,7 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('Search for milk, headphones, and everything in between',single?'Search '+brand:'Search products across departments')
  .replace('What’s on your list?',single?'Explore our collections':'Shop by department')
  .replace('THE GOOD STUFF, ALL TOGETHER',single?'OUR COLLECTIONS':'THE GOOD STUFF, ALL TOGETHER')
- .replace(/<section class="hero">[\s\S]*?<\/section>/,merch+shoppingActivities(settings)+'<section id="launch-offers" class="launch-offers" hidden aria-label="Current offers"></section>')
+ .replace(/<section class="hero">[\s\S]*?<\/section>/,campaignShelf(settings)+'<section id="recently-viewed" class="recently-viewed department" hidden><div class="section-head"><div><h2>Still looking for these?</h2><p>Recently viewed on this device</p></div><button class="text-button" data-clear-recent>Clear history</button></div><div class="collection-products"></div></section>'+merch+shoppingActivities(settings)+'<section id="launch-offers" class="launch-offers" hidden aria-label="Current offers"></section>')
  .replace(/<section class="promos">[\s\S]*?<\/section>/,'')
  .replace(/<section class="collection-sections"[\s\S]*?<section id="shelves">/,`<section class="collection-sections" aria-label="Shop by department">${collections}</section><section id="shelves">`)
  .replace(/<section class="closing-banner">[\s\S]*?<\/section>/,`<section class="closing-banner"><span>DISCOVER ${brand}</span><h2>${headline}</h2><p>${tagline}</p><div class="closing-mark">${esc(settings.brandName.charAt(0))}.</div></section>`)
