@@ -1,0 +1,2 @@
+import {supabaseServer} from '../../../lib/supabase-server';
+export async function GET(request:Request){const url=new URL(request.url),code=url.searchParams.get('code'),raw=url.searchParams.get('next')||'/account',next=raw.startsWith('/')&&!raw.startsWith('//')&&!raw.includes('\\')?raw:'/account';try{if(code){const client=await supabaseServer();const {error}=await client.auth.exchangeCodeForSession(code);if(!error)return Response.redirect(url.origin+next,303)}}catch{}return Response.redirect(url.origin+'/login?error=confirmation_failed',303)}

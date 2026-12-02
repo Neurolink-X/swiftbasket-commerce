@@ -1,93 +1,78 @@
-# SwiftBasket commerce
+# SwiftBasket — independent Next.js commerce
 
-An original commerce pilot with a storefront, customer account, shopkeeper portal, admin panel and a persistent Cloudflare D1 database. Inspired by the convenience of quick-commerce and broad marketplace discovery; no affiliation with Blinkit, Zepto or Flipkart.
+Frontend and backend run as standard Next.js on a **separate Vercel project**. The target data platform is a **new, isolated Supabase project** for PostgreSQL, Auth and product-image storage. No existing Neerva, AuroTap or SmarterTeens project should be reused, changed or deleted.
 
-**This is a sandbox platform, not full Blinkit/Flipkart feature parity and not ready for real-money orders.** No payment collection, merchant payouts or actual courier dispatch is enabled.
+**Status:** deployment-ready source with a read-only preview catalogue when environment configuration is missing. A Vercel `READY` build does not prove that Supabase, sign-in, checkout or fulfilment is operational.
 
-## Workspaces
+## Included
 
-| Route | Features |
-| --- | --- |
-| `/` | Database catalogue, paginated search/filter/sort, product details, real review data, stock availability, wishlist, saved basket, server quote, coupon and sandbox checkout |
-| `/account` | Customer orders, per-shop fulfilment tracking, timeline, cancellation, saved addresses, verified-purchase reviews, wishlist and support tickets |
-| `/seller` | Shop registration, approval state, product submission/editing, stock updates with concurrency checks, shop-specific orders and fulfilment workflow |
-| `/admin` | Shop approval/rejection/suspension, product moderation/archive, all-order inspection and fulfilment intervention, support replies, fixed-value coupons, activity log and sample catalogue initialization |
+- 12 shopping categories and dedicated clothes, electronics and beauty collections
+- 40 explicitly illustrative preview products; approved merchant products come from PostgreSQL once connected
+- Customer accounts, saved addresses, database basket/wishlist, order history and per-shop fulfilment tracking
+- Shop registration/approval, product moderation, inventory version checks and product-photo upload to Supabase
+- Admin shop/product review, orders, coupons, support conversations, activity log and COD collection recording
+- Transactional server pricing, stock reservation, rollback, per-customer idempotency and cancellation/restocking
+- COD for approved non-sample merchant products; sample products can only use demo checkout
+- UPI QR asset and manual verification implementation preserved, **online payments disabled at launch**
+- Gateway integration interface preserved and disabled; no gateway SDK or paid API is enabled
 
-## Authentication and permissions
+## Isolation and cost requirements
 
-Hosted sign-in is managed by the Sites platform using ChatGPT identity. Authenticated identity headers are trusted only behind that platform. Do not expose this Worker directly on another public origin without replacing this boundary with a verified authentication gateway.
+Provision a new Supabase project only after selecting its account and organization and confirming it is on the Free plan with a free slot. Do not pause, delete or downgrade another project to create capacity. Do not enable Pro trials, paid compute, custom-domain add-ons, paid email/SMS, AI APIs or paid background jobs.
 
-Customer ownership and shop ownership are checked server-side for every private operation. Admin access requires a verified identity email matching the server-only `COMMERCE_OWNER_EMAIL` runtime setting. Neither the client nor a registration form can assign admin access. There is no “first visitor becomes admin” behavior.
+The Vercel Hobby plan is limited to personal/non-commercial use in Vercel's terms. A working deployment, COD method or manual UPI method does not establish commercial-use permission. No hosting plan should be upgraded automatically. Actual account billing and launch suitability must be verified separately.
 
-The current deployment is private to its owner. Multiple real shopkeepers/customers require an explicit access/audience decision and invitation setup; UI routes alone do not grant Site access. A public GitHub repository does not make the hosted pilot public.
+Cloudflare is not used by the active app. Previous platform wrappers are archived under `legacy/cloudflare/` and excluded from TypeScript/build inputs. Its existing managed deployment/data are preserved until migration is verified.
 
-## Database
+## Environment configuration
 
-Cloudflare D1 (`DB`) is provisioned through `.openai/hosting.json`. Drizzle schema and committed SQL migration cover 14 tables:
+Configure `.env.example` values **only on the new SwiftBasket project**:
 
-`accounts`, `shops`, `products`, `carts`, `wishlists`, `addresses`, `coupons`, `orders`, `fulfilments`, `order_items`, `order_events`, `reviews`, `tickets`, `audit_log`.
+- `NEXT_PUBLIC_SUPABASE_URL`: URL of the isolated project
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: its publishable key; not a service-role key
+- `DATABASE_URL`: server-only Supabase transaction-pooler connection string; URL-encode the password
+- `DATABASE_CA_CERT`: optional provider CA, if required; production certificate verification remains enabled
+- `COMMERCE_OWNER_EMAIL`: verified owner email used for admin authorization
 
-- Money is stored as integer paise. The server recalculates all totals.
-- Checkout uses an atomic D1 batch with database triggers to validate prices, shop status, inventory, coupon state, delivery PIN and final totals. Failed batches roll back all stock reservations and partial orders.
-- Idempotency keys are unique per customer. A retried checkout returns the same order; changed payloads using the same key are rejected.
-- Each order splits into shop-specific fulfilments. Shopkeepers only see their own items and required delivery information.
-- Fulfilment progresses `placed → accepted → packing → shipped → delivered`. Cancellation is allowed before shipping, with stock restored once.
-- Product/version checks protect concurrent catalogue and stock edits. Product edits go back through moderation; stock-only updates retain publication state.
-- Quick essentials require an exact match to the shop’s PIN. No ten-minute or other delivery-time guarantee is displayed.
-- Private API responses use `no-store`. JSON writes require a matching Origin. No real order/cart data is stored in browser localStorage.
+Never paste database passwords or secret keys into chat or commit them. Set them through the hosting provider's secure environment-variable interface. The database connection is used only server-side. Identity comes from a validated Supabase Auth user with a confirmed email, never from caller-supplied identity headers or user-editable role metadata.
 
-## First owner session
+## New Supabase setup
 
-1. Configure `COMMERCE_OWNER_EMAIL` as a secret runtime variable matching the verified owner’s ChatGPT email.
-2. Deploy with the D1 binding and migration.
-3. Sign in and open `/admin`. Select **Initialize sample catalogue** for an explicitly illustrative 16-product catalogue and `WELCOME50` coupon (₹50 off baskets from ₹499).
-4. Register a test shop at `/seller`, approve it in `/admin`, add a product and approve the product.
-5. Shop from `/`, review the server quote and confirm a sandbox order. Track it from `/account` and manage fulfilment from `/seller` or `/admin`.
+1. Create a dedicated Free project without modifying existing projects. Region close to customers is preferable.
+2. Inspect that the new project is empty. Apply `supabase/schema.sql` only to that project. It creates the private `swiftbasket` schema, enables RLS and denies browser roles direct access. Business writes go through the authenticated backend and PostgreSQL transactions/triggers.
+3. Apply `supabase/storage.sql` to create the dedicated `swiftbasket-product-media` bucket and per-user upload policies. It accepts JPEG/PNG/WebP, maximum 2 MB. This public bucket is for product photographs only; never upload KYC, bank or customer documents there.
+4. Configure Supabase Auth site URL and allowed callback URLs for the new Vercel domain. Keep email confirmation enabled. Built-in email sending has provider limits; real customer onboarding needs a configured email-delivery option within the chosen free allowance.
+5. Set environment variables on the new Vercel project, redeploy, confirm `/api/health`, sign in and verify owner access.
+6. Register a test merchant, approve shop/product, then verify COD ordering and fulfilment with separate customer/seller accounts. Sample seeding is an explicit owner operation in `/admin`.
 
-Sample seeding is an explicit owner-only operation, idempotent and separate from schema migrations. Sample shop data is not a real merchant or KYC approval. Product images are representative external Unsplash/Pexels assets.
+The source setup SQL is schema-only; it neither reads nor changes other projects. It has been exercised against embedded PostgreSQL but is not claimed to have run in hosted Supabase before it actually does.
 
-## Development
+## Payment behavior
 
-Node.js 24 recommended. Install once:
+COD starts as `due_on_delivery`. Marking an order delivered does not silently mark it paid. An admin must confirm the exact cash amount after all fulfilments are delivered before collection becomes `collected`. Mixed cancelled/delivered orders need manual reconciliation; this pilot does not invent a refund or settlement amount.
+
+Manual UPI code retains order-specific amount/reference instructions, duplicate-reference protection, a pending review queue, bank-confirmed amount matching, prepayment fulfilment gates and refund-required flags. Production explicitly keeps its enable switch off. The supplied QR was decoded and its payee matched before being copied unchanged to `public/payments/upi-qr.png`. No payment transfer was made during implementation or testing.
+
+## Run and validate
+
+Node.js 24:
 
 ```sh
 npm ci
 npm run typecheck
 npm test
+npm run test:postgres
 npm run build
+node scripts/test-http.mjs
+npm start
 ```
 
-Hosted builds use the supplied Sites/Vinext build integration. Standalone server development uses `npm run dev`. Do not remove `sites()` from `vite.config.ts`.
+- `npm test`: service regression tests against SQLite, including checkout, authorization, payment policy and inventory edge cases
+- `npm run test:postgres`: PostgreSQL schema/adapter, transaction, COD and private-schema permission tests
+- `scripts/test-http.mjs`: built Next.js routes, public assets and explicit missing-configuration behavior
 
-Generate a new schema migration after changing `db/schema.ts`:
+No browser data store substitutes for real orders. The preview catalogue is read-only and clearly labelled; configured database failures are not masked by demo data.
 
-```sh
-npm run db:generate
-```
+## Still required before real commerce
 
-After building, apply each pending local migration in order (do not replay an already applied one):
-
-```sh
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_flowery_violations.sql
-```
-
-Portable development simulates local-only ChatGPT identity through the starter. Production relies on platform identity. Never enable a test identity mechanism in a public production deployment.
-
-## Verification
-
-`npm test` runs SQLite-backed service integration tests covering authorization, approval gates, search, cross-shop isolation, price/quantity tampering, delivery PIN validation, atomic rollback, competing last-unit checkouts, duplicate checkout protection, cancellation/restocking, fulfilment transitions, verified reviews, coupons, support and address ownership.
-
-`scripts/test-http.mjs` verifies the built Worker against local D1. It uses synthetic identity headers and a local-only owner setting; run only against the local runtime. It does not verify hosted sign-in or multi-user production behavior.
-
-## Remaining work before a commercial launch
-
-- Customer phone/email OTP or a customer identity provider for an independently hosted public marketplace
-- Merchant KYC document collection and verified seller onboarding
-- Variants/SKUs, brands, bulk CSV import, product-image upload/storage and catalogue quality controls
-- Payment gateway, signed webhooks, refunds/returns, settlement, commission ledger and payouts
-- Courier/rider integrations, live tracking, slots, inventory hubs and operating delivery capacity
-- Tax/GST treatment and compliant invoices, policies and retention controls
-- Advanced promotions, fraud/rate controls, notifications, product comparison and recommendation systems
-- Database backup/restore drills, load tests and complete mobile/browser accessibility verification
-
-The code and tests are a usable foundation; they do not replace real supplier data, financial integrations or fulfilment operations.
+Verified merchants/catalogue, real delivery operations, full hosted multi-user E2E, email delivery setup, backup/restore drill, load testing, returns/refunds and settlement processes, variant/SKU management and compliant invoices. Source and tests do not prove real cash collection or real fulfilment.

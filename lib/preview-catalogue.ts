@@ -1,0 +1,10 @@
+import {seedProducts} from './seed-products';
+/** Explicit read-only preview while the NEW isolated database has not been configured. Never a fallback for DB failures. */
+export function previewCatalogue(request:Request,path:string[]){
+ const url=new URL(request.url),products=seedProducts.map(p=>({...p,id:'sample-'+p.id,price:p.price*100,mrp:p.mrp*100,stock:50,sample:1,status:'approved',description:'Read-only preview product. No real order or payment is available before database setup.',shop_name:'Sample catalogue',rating:null,review_count:0}));
+ if(path.join('/')==='me')return {user:null,shop:null,database:'not_configured',setupPending:true,mode:'preview'};
+ if(path[0]!=='products')return null;
+ if(path[1]){const p=products.find(p=>p.id===path[1]);return p?{product:p,reviews:[],setupPending:true}:null}
+ const q=(url.searchParams.get('q')||'').toLowerCase(),category=url.searchParams.get('category'),mode=url.searchParams.get('mode');let list=products.filter(p=>(!q||(p.name+' '+p.category).toLowerCase().includes(q))&&(!category||category==='All'||p.category===category)&&(!mode||mode==='all'||p.mode===mode));
+ if(url.searchParams.get('sort')==='low')list.sort((a,b)=>a.price-b.price);if(url.searchParams.get('sort')==='high')list.sort((a,b)=>b.price-a.price);const limit=Math.min(24,Math.max(1,Math.floor(Number(url.searchParams.get('limit'))||24))),page=Math.max(1,Math.floor(Number(url.searchParams.get('page'))||1));return {products:list.slice((page-1)*limit,page*limit),total:list.length,page,pages:Math.ceil(list.length/limit),setupPending:true};
+}
