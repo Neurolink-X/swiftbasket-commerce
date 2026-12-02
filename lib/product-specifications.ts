@@ -10,7 +10,7 @@ const grocery=[field('weight','Net quantity','500 g'),field('ingredients','Ingre
 export const specFields:Record<string,SpecField[]>={
  'Corrugated boxes':box,'Packaging supplies':box,'Disposable plates':[field('diameter','Diameter (cm)','25'),field('material','Material','Paper'),field('pack','Pieces per pack','50')],
  Fashion:clothing,Footwear:clothing,'Bags & accessories':[field('colour','Colour','Black'),field('material','Material','Canvas'),field('capacity','Capacity','20 L')],
- Jewellery:jewellery,'Watches & accessories':[field('brand','Brand','Manufacturer'),field('type','Watch / accessory type','Analog watch'),field('material','Material','Steel'),field('size','Size','40 mm'),field('warranty','Warranty','Seller warranty details')],Gifts:gifts,'Personalised gifts':gifts,'Flowers & occasions':gifts,
+ Jewellery:jewellery,'Watches & accessories':[field('brand','Brand','Manufacturer'),field('type','Watch / accessory type','Analog watch'),field('material','Material','Steel'),field('size','Size','40 mm'),field('warranty','Warranty','Seller warranty details'),field('metal','Metal (if applicable)','Steel'),field('purity','Purity (if applicable)','925'),field('weight','Weight (g)','50'),field('certificate','Seller certificate reference','Optional reference')],Gifts:gifts,'Personalised gifts':gifts,'Flowers & occasions':gifts,
  Electronics:electronics,'Mobiles & accessories':electronics,Appliances:electronics,
  Groceries:grocery,'Dairy & breakfast':grocery,'Snacks & drinks':grocery,
  Beauty:[field('volume','Volume','50 ml'),field('ingredients','Ingredients','See label'),field('suitability','Suitability','Normal skin')],
