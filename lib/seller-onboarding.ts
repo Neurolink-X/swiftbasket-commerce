@@ -7,7 +7,7 @@ import type {DatabaseBinding} from './database';
 const now=()=>new Date().toISOString();
 const fields='shop_id,legal_name,business_address,state,tax_type,gstin,enrolment,pan_mask,terms_version,accepted_at,kyc_status,fee_status,fee_amount,fee_reference,note,version,updated_at';
 const keyFor=(value?:string)=>{if(!value||!(/^[a-fA-F0-9]{64}$/.test(value)))throw new ApiError(503,'Secure seller document storage is not configured. Do not submit or pay yet.');return Buffer.from(value,'hex')};
-function seal(value:string,key:Buffer,id:string){const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);cipher.setAAD(Buffer.from(id));return [iv.toString('base64'),cipher.update(value,'utf8','base64')+cipher.final('base64'),cipher.getAuthTag().toString('base64')].join('.')}
+function seal(value:string,key:Buffer,id:string){const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);cipher.setAAD(Buffer.from(id));return [iv.toString('base64'),Buffer.concat([cipher.update(value,'utf8'),cipher.final()]).toString('base64'),cipher.getAuthTag().toString('base64')].join('.')}
 function unseal(value:string,key:Buffer,id:string){const [iv,data,tag]=value.split('.'),cipher=createDecipheriv('aes-256-gcm',key,Buffer.from(iv,'base64'));cipher.setAAD(Buffer.from(id));cipher.setAuthTag(Buffer.from(tag,'base64'));return Buffer.concat([cipher.update(Buffer.from(data,'base64')),cipher.final()]).toString('utf8')}
 export async function sellerOnboarding(db:DatabaseBinding,shopId:string,actor:string,method:string,action:string,body:any,admin:boolean,key?:string,paymentEnabled=false){
  const one=async(q:string,...a:any[])=>db.prepare(q).bind(...a).first() as Promise<any>;
