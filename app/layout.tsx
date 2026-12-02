@@ -3,6 +3,7 @@ import {activeSectors} from '../lib/platform';
 import {requestPlatform} from '../lib/request-platform';
 import type {Metadata} from 'next';
 import './globals.css';
+import './workspace-compact.css';
 import Script from 'next/script';
 import {actionAccent,currentTheme} from '../lib/store-theme';
 export async function generateMetadata():Promise<Metadata>{const settings=await requestPlatform();return {title:settings.brandName+' — '+settings.headline,description:settings.tagline,manifest:'/manifest.webmanifest',appleWebApp:{capable:true},icons:{icon:'/brand-icon.svg',apple:'/pwa-icon/192.png'}}}

@@ -1,0 +1,16 @@
+/* Retail-first banners: product discovery rather than a full-screen illustration. */
+body .discovery-banner,body[data-store-type=selected] .discovery-banner,body[data-store-type=single] .discovery-banner{padding:16px 20px!important;gap:14px!important;min-height:0!important;border-radius:12px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center}
+body .discovery-banner h1{font-size:clamp(22px,3vw,36px);line-height:1.12;margin:4px 0 8px;max-width:none}
+body .discovery-banner p{margin:4px 0 10px;font-size:13px;line-height:1.4}
+body .discovery-banner .eyebrow{font-size:10px}.discovery-banner .primary{min-height:40px;padding:9px 12px}
+body .compact-hero-tiles{aspect-ratio:auto;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-template-rows:1fr;max-height:148px;gap:6px}
+body .compact-hero-tiles a,body .compact-hero-tiles a:first-child,body .compact-hero-tiles a:only-child{grid-row:auto;grid-column:auto;aspect-ratio:4/3;max-height:148px}
+body .compact-hero-tiles a span{font-size:11px;padding:5px;left:4px;right:4px;bottom:4px}
+body .hero-media{aspect-ratio:3/1;max-height:160px}
+body[data-shop-kind] #shelves>.section-head{margin:0 0 4px}
+body[data-shop-kind] #shelves{padding-top:0}body[data-shop-kind] #empty{padding:18px 12px!important;margin:0;min-height:0!important}
+body[data-shop-kind] .shop-intro{margin:4px 0 6px;padding:8px 12px}body[data-shop-kind] .shop-intro h1{font-size:clamp(20px,3vw,30px)}
+body[data-shop-kind] .shop-intro .shop-cover{max-height:64px}body[data-shop-kind] .shop-cover img{max-height:64px;object-fit:cover}
+.store-navigating #category-rail{opacity:1}.store-navigating #category-rail button[aria-pressed=true]{background:var(--brand-accent);color:white}.store-navigating #products{opacity:.45;pointer-events:none}
+#products[aria-busy=true]:empty{min-height:100px;background:linear-gradient(90deg,#f4f5f4,#e9eeea,#f4f5f4);border-radius:10px}
+@media(max-width:700px){body .discovery-banner,body[data-store-type=selected] .discovery-banner,body[data-store-type=single] .discovery-banner{grid-template-columns:1fr;padding:12px!important;gap:8px!important}body .discovery-banner h1{font-size:24px}body .discovery-banner p{font-size:12px}body .compact-hero-tiles{max-height:92px}body .compact-hero-tiles a,body .compact-hero-tiles a:first-child{aspect-ratio:2/1;max-height:92px}body .hero-media{max-height:100px}body[data-shop-kind] .shop-intro p{font-size:11px}}
