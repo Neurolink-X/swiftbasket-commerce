@@ -9,14 +9,15 @@ export const likePattern=(s:string)=>s.replace(/[\\%_]/g,'\\$&');
 function distance(a:string,b:string){let prev=Array.from({length:b.length+1},(_,i)=>i),older=prev;for(let i=1;i<=a.length;i++){const row=[i];for(let j=1;j<=b.length;j++){row[j]=Math.min(row[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])row[j]=Math.min(row[j],older[j-2]+1)}older=prev;prev=row}return prev[b.length]}
 export function catalogueSearch(raw:string){
  const query=clean(raw),words=[...new Set(query.match(/[\p{L}\p{M}\p{N}]+(?:[-'][\p{L}\p{M}\p{N}]+)*/gu)||[])].slice(0,8);
- const args:string[]=[],clauses:string[]=[],corrections:Record<string,string>={};
+ const args:string[]=[],clauses:string[]=[],terms:string[][]=[],corrections:Record<string,string>={};
  // Prefer literal terms, allow curated equivalents, and only correct a unique close dictionary concept.
  for(const word of words){let g=dict.get(word);if(!g&&/^[a-z]{5,25}$/.test(word)){const hits=asciiWords.filter(x=>Math.abs(x.length-word.length)<=1&&distance(word,x)===1);const concepts=[...new Set(hits.map(x=>dict.get(x)!))];if(concepts.length===1){g=concepts[0];corrections[word]=g[0]}}
  const variants=[...new Set([word,...(g||[])])].slice(0,6);
+ terms.push(variants);
  const columns=['p.name','p.category','p.size','p.description','p.specifications'];
  clauses.push('('+variants.flatMap(v=>columns.map(c=>{args.push('%'+likePattern(v)+'%');return 'LOWER('+c+") LIKE ? ESCAPE '\\'"})).join(' OR ')+')');
  }
  const rankArgs=[query,likePattern(query)+'%', '%'+likePattern(query)+'%'];
  const rank="CASE WHEN LOWER(p.name)=? THEN 0 WHEN LOWER(p.name) LIKE ? ESCAPE '\\' THEN 1 WHEN LOWER(p.name) LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END,CASE WHEN p.sample=0 THEN 0 ELSE 1 END,CASE WHEN p.stock>=p.minimum THEN 0 ELSE 1 END,p.created_at DESC,p.id";
- return {where:words.length?clauses.join(' AND '):'1=0',args,rank,rankArgs,corrections,limited:query.match(/[\p{L}\p{M}\p{N}]+(?:[-'][\p{L}\p{M}\p{N}]+)*/gu)?.length!>8};
+ return {terms,where:words.length?clauses.join(' AND '):'1=0',args,rank,rankArgs,corrections,limited:query.match(/[\p{L}\p{M}\p{N}]+(?:[-'][\p{L}\p{M}\p{N}]+)*/gu)?.length!>8};
 }
