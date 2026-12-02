@@ -7,3 +7,5 @@
 
 ### Full UPI refund reconciliation
 Reapply `supabase/price-history-transfers.sql` before deploying the refund ledger release. The additive `order_refund_records` table records only confirmed full bank refunds of fully cancelled, verified UPI orders. It is server-only (RLS enabled, public grants revoked). Partial refunds, gateway transfers and returns settlements are not automated. Do not deploy until the migration and health check pass.
+
+Dynamic bundles: apply `supabase/dynamic-bundles.sql` after existing warehouse and refund migrations. Uses unassigned component stock only, no nested or cross-seller recipes, immutable composition, zero-stock unused listing conversion. Confirm PostgreSQL and SQLite reservation/cancellation tests before release.
