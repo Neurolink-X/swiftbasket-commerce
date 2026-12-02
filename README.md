@@ -149,3 +149,6 @@ Owner-configured collection banners activate/expire on inclusive IST dates and a
 Shopping discovery: browser voice search, internal Code 39 SKU lookup (manual/keyboard/native camera where supported), same-category comparison of up to three products, local viewing category ranking and a dismissible signed-in in-app saved-cart reminder after 30 minutes. No remote reminders or GS1 lookup. Browser compatibility and CI verification required.
 
 Camera and microphone are permitted only to same-origin content, still requiring explicit browser permission; geolocation remains disabled. Browser regression checks exercise comparison and manual internal SKU lookup. Barcode camera detection is capability-gated.
+
+### Category media and Watch & shop
+Admin can upload per-category photography and up to eight approved real product demonstrations using a dedicated public MP4 bucket. Prepare and apply supabase/product-videos-storage.sql only after CI. The video API caps MP4 at 4 MiB, checks signature and owner authorization. Public video storage allows authenticated uploads only under the user's folder; only owner can attach clips to published products. No video downloads until explicit Play; shelf checks stock, sector and quick PIN. Actual merchant photos and clips must be supplied by authorized publishers; no invented merchandise.
