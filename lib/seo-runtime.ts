@@ -36,7 +36,8 @@ export async function degradedSeoContext(){
 export async function storefrontSeoContext():Promise<Context&{databaseUnavailable?:true}>{
  try{return await liveSeoContext()}catch(error){noteDatabaseFailure(error);return degradedSeoContext()}
 }
+/** Keep outage recovery active without rendering any global announcement. */
 export function outageBanner(html:string){
- return html.replace(/<body[^>]*>/,match=>match+'<div class="setup-banner" id="store-outage" role="status">Live catalogue temporarily unavailable. Browsing and help remain open. Orders, account changes and payments require a live connection. <a href="/">Retry storefront</a></div><script defer src="/store-recovery.js"></script>');
+ return html.replace(/<body([^>]*)>/,(_,attrs)=>'<body'+attrs+' data-store-degraded="true">').replace('</body>','<script defer src="/store-recovery.js"></script></body>');
 }
 export const seoUnavailable=()=>new Response('Store temporarily unavailable. Please retry.',{status:503,headers:{'cache-control':'no-store','x-robots-tag':'noindex','retry-after':'15'}});
