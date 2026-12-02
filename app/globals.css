@@ -12,3 +12,5 @@
 body{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}h1,h2,h3,.logo,.workspace-logo{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
 
 .preset-chooser{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0 20px}.preset-chooser button{min-height:50px;text-align:left}.preset-chooser button[aria-pressed=true]{border:2px solid var(--green);background:color-mix(in srgb,var(--green) 8%,white)}.login-page .welcome-card{border-top:4px solid var(--green)}body[data-industry=jewellery] .welcome-card h1,body[data-industry=fashion] .welcome-card h1,body[data-industry=gifts] .welcome-card h1{font-family:Georgia,serif}
+
+.spec-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border:1px solid var(--line);border-radius:8px;padding:12px}.spec-fields legend{font-weight:600}.spec-fields .field{min-width:0}@media(max-width:600px){.spec-fields{grid-template-columns:1fr}}

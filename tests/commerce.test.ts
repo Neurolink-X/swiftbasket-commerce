@@ -16,7 +16,7 @@ const productBody={name:'Test product',category:'Groceries',description:'Fresh i
 async function product(actor=seller,overrides:any={}){const p=await call('seller/products','POST',{...productBody,...overrides},actor);await call('admin/products/'+p.id,'PUT',{status:'approved',version:1});return p.id}
 async function cart(id:string,n:number,actor=buyer){return call('cart','PUT',{productId:id,quantity:n},actor)}
 async function checkout(actor=buyer,key=crypto.randomUUID(),overrides:any={}){const q=await call('checkout/quote','POST',{},actor);return call('checkout','POST',{idempotencyKey:key,recipient:'Test Buyer',address:'123 Example Street',pin:'201301',expectedTotal:q.total,...overrides},actor)}
-beforeEach(()=>{sql?.close();sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');sql.exec(readFileSync('drizzle/0000_flowery_violations.sql','utf8'));sql.exec(readFileSync('drizzle/0001_open_klaw.sql','utf8'));sql.exec(readFileSync('supabase/platform.sql','utf8').split('ALTER TABLE')[0].replace('swiftbasket.',''));db=binding(sql)});
+beforeEach(()=>{sql?.close();sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');sql.exec(readFileSync('drizzle/0000_flowery_violations.sql','utf8'));sql.exec(readFileSync('drizzle/0001_open_klaw.sql','utf8'));sql.exec(readFileSync('supabase/platform.sql','utf8').split('ALTER TABLE')[0].replace('swiftbasket.',''));sql.exec(readFileSync('db/product-specifications.sqlite.sql','utf8'));db=binding(sql)});
 test('anonymous writes, non-owner admin and cross-origin writes are blocked',async()=>{await denied(()=>call('cart','PUT',{productId:'x',quantity:1},null),401);await denied(()=>call('admin/dashboard','GET',{},buyer),403);await denied(()=>call('seller/register','POST',{},buyer,{origin:'https://evil.test'}),403);assert.equal(scalar('SELECT COUNT(*) n FROM shops'),0)});
 test('admin sample seed is idempotent and product search/filter/sort are database-backed',async()=>{await call('admin/seed','POST');await call('admin/seed','POST');assert.equal(scalar('SELECT COUNT(*) n FROM products'),40);assert.equal((await call('products?category=Groceries')).products.length,4);const search=await call('products?q=headphones');assert.equal(search.products.length,1);const sorted=(await call('products?sort=low')).products;assert.ok(sorted[0].price<=sorted[1].price)});
 test('shop and product approval gates publishing and editing forces re-review',async()=>{await call('seller/register','POST',{name:'Test shop',phone:'9999999999',city:'Noida',pin:'201301'},seller);await denied(()=>call('seller/products','POST',productBody,seller),403);const shopId=(sql.prepare('SELECT id FROM shops').get() as any).id;await call('admin/shops/'+shopId,'PUT',{status:'approved'});const p=await call('seller/products','POST',productBody,seller);assert.equal((await call('products')).total,0);await call('admin/products/'+p.id,'PUT',{status:'approved',version:1});assert.equal((await call('products')).total,1);await call('seller/products/'+p.id,'PUT',{...productBody,version:2},seller);assert.equal((await call('products')).total,0)});
@@ -117,4 +117,16 @@ test('selected-sector settings are authoritative and reversible across catalogue
  await cart(box,1);await denied(()=>call('checkout','POST',{idempotencyKey:crypto.randomUUID(),recipient:'Test Buyer',address:'123 Example Street',pin:'201301',expectedTotal:q.total,configurationVersion:first.version},buyer),409);
  await call('admin/platform','PUT',{...first,version:only.version});
  assert.equal((await call('products')).total,2);assert.equal((await call('wishlist','GET',{},buyer)).items.length,1);
+});
+
+test('packaging MOQ, bulk tier, SKU specifications and variant stock are enforced',async()=>{
+ await registerAndApprove();const initial=(await call('platform')).settings;
+ await call('admin/platform','PUT',{...initial,mode:'single',industry:'packaging',enabledCategories:['Corrugated boxes'],shoppingModes:['shop']});
+ const input={category:'Corrugated boxes',mode:'shop',name:'Shipping carton',stock:200,price:2000,mrp:2500,minimum:10,bulkMin:50,bulkPrice:1500,variantGroup:'carton',specifications:{ply:'5',length:'30',material:'Kraft'}};
+ const id=await product(seller,input);const other=await product(seller,{...input,name:'Large shipping carton',size:'Large',stock:100,specifications:{ply:'7'}});
+ await denied(()=>product(seller,{...input,bulkPrice:3000}),400);await denied(()=>product(seller,{...input,specifications:{purity:'22K'}}),400);
+ await denied(()=>cart(id,9),409);await cart(id,50);const q=await call('checkout/quote','POST',{},buyer);assert.equal(q.subtotal,75000);assert.equal(q.items[0].price,1500);
+ assert.equal((await call('products/'+id)).variants[0].id,other);assert.equal((await call('products?q=Kraft')).total,1);
+ const o=await checkout();assert.equal(o.total,75000);assert.equal(scalar('SELECT SUM(stock) n FROM products'),250);
+ assert.equal(scalar('SELECT unit_price n FROM order_items'),1500);
 });
