@@ -52,6 +52,6 @@ export function catalogueSchema(categories:string[],modes:string[]){
  return Object.fromEntries(categories.filter(c=>Object.hasOwn(specFields,c)).map(category=>{
   const fields=specFields[category],keys=facetPriority[category]||requiredSpecs[category]||[];
   const facets=keys.map(key=>fields.find(f=>f.key===key)).filter((f):f is SpecField=>!!f).map(f=>({key:f.key,label:f.label,options:f.options||suggested[f.key]||[],fixed:!!f.options}));
-  return [category,{fields,required:requiredSpecs[category]||[],facets,unit:listingUnit(category),modes:category==='Books'?modes.filter(m=>m==='shop'):modes,wholesale:wholesaleCategory(category)}];
+  return [category,{fields,required:requiredSpecs[category]||[],facets,unit:listingUnit(category),modes,wholesale:wholesaleCategory(category)}];
  }));
 }

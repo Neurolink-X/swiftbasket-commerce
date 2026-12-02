@@ -37,7 +37,7 @@ export function scopedDefaults(sectors:Sector[],chosen?:string[]):Partial<Platfo
  const primary=active[0]||selectedSectors[0]||'grocery';
  const names=enabledCategories.length<=3?enabledCategories.join(' & '):active.map(k=>industries[k].label).join(' · ');
  const onlyBoxes=enabledCategories.length===1&&enabledCategories[0]==='Corrugated boxes';
- const quick=active.includes('grocery'),shop=active.some(k=>k!=='grocery');
+ const quick=active.includes('grocery')||enabledCategories.includes('Books'),shop=active.some(k=>k!=='grocery');
  return {mode:'selected',industry:primary,selectedSectors,enabledCategories,shoppingModes:[...(quick?['quick']:[]),...(shop?['shop']:[])],accent:industries[primary].accent,headline:onlyBoxes?'Corrugated boxes for your business.':active.length===1?industries[primary].headline:('Shop '+names).slice(0,100),tagline:onlyBoxes?'Compare box dimensions, ply, pack counts and current stock.':active.length===1?industries[primary].tagline:('Explore '+names+'.').slice(0,180)};
 }
 /** Preserve edited branding while updating automatic sector-generated copy. */
