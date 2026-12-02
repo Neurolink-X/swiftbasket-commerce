@@ -30,7 +30,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
  if(route==='platform'&&method==='GET')return {settings};
  if(route==='offers'&&method==='GET')return {offers:await all('SELECT code,amount,minimum FROM coupons WHERE active=1 ORDER BY minimum,code LIMIT 8')};
  if(route==='me'&&method==='GET')return {user:identity?{id:identity.userId,name:identity.displayName,email:identity.email,admin}:null,shop:identity?await one('SELECT * FROM shops WHERE owner_id=?',identity.userId):null,mode:'cod',database:'connected',settings,featurePolicy:{...featurePolicy,manualUpi:runtime.manualUpiEnabled===true}};
- if(route==='health'&&method==='GET'){try{await one('SELECT bulk_min3,specifications FROM products LIMIT 1');await one('SELECT id FROM trade_requests LIMIT 1');await one('SELECT user_id FROM business_profiles LIMIT 1');return {database:'connected',schema:'ready',mode:'cod',paidServices:false}}catch{throw new ApiError(503,'Database release migrations are incomplete.')}}
+ if(route==='health'&&method==='GET'){try{await one('SELECT bulk_min3,specifications FROM products LIMIT 1');await one('SELECT id FROM trade_requests LIMIT 1');await one('SELECT user_id FROM business_profiles LIMIT 1');await one('SELECT trade_request_id FROM orders LIMIT 1');await one('SELECT id FROM return_requests LIMIT 1');return {database:'connected',schema:'ready',mode:'cod',paidServices:false}}catch{throw new ApiError(503,'Database release migrations are incomplete.')}}
  // Request-driven expiry uses no cron or paid background service. Submitted claims await review.
  if(['products','orders','checkout','checkout/quote'].includes(route)){
   await db.batch([stmt("UPDATE orders SET payment_status='expired' WHERE payment='manual_upi' AND payment_status IN ('pending','rejected') AND payment_due_at<? AND NOT EXISTS(SELECT 1 FROM fulfilments f WHERE f.order_id=orders.id AND f.status IN ('shipped','delivered'))",now()),stmt("UPDATE fulfilments SET status='cancelled',updated_at=? WHERE status IN ('placed','accepted','packing') AND order_id IN (SELECT id FROM orders WHERE payment_status='expired')",now())]);
@@ -65,7 +65,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   if(gstin&&!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin))throw new ApiError(400,'GSTIN format is invalid.');
   await run('INSERT INTO business_profiles(user_id,name,gstin,billing_address,pin,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET name=excluded.name,gstin=excluded.gstin,billing_address=excluded.billing_address,pin=excluded.pin,updated_at=excluded.updated_at',user(),name,gstin,billingAddress,postal,now());return {ok:true};
  }
- if(route==='rfqs'&&method==='GET')return {requests:await all('SELECT * FROM trade_requests WHERE buyer_id=? ORDER BY created_at DESC LIMIT 100',user())};
+ if(route==='rfqs'&&method==='GET')return {requests:await all('SELECT r.*,o.id AS order_id FROM trade_requests r LEFT JOIN orders o ON o.trade_request_id=r.id WHERE r.buyer_id=? ORDER BY r.created_at DESC LIMIT 100',user())};
  if(route==='seller/rfqs'&&method==='GET'){const s=await shop();return {requests:await all('SELECT * FROM trade_requests WHERE shop_id=? ORDER BY created_at DESC LIMIT 100',s.id)}}
  if(route==='admin/rfqs'&&method==='GET'){mustAdmin();return {requests:await all('SELECT * FROM trade_requests ORDER BY created_at DESC LIMIT 100')}}
  if(route==='rfqs'&&method==='POST'){
@@ -84,7 +84,27 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   const expiry=new Date(Date.now()+days*86400000).toISOString();
   const changed=await run("UPDATE trade_requests SET status='offered',unit_price=?,freight=?,terms=?,expires_at=?,version=version+1,updated_at=? WHERE id=? AND shop_id=? AND version=? AND status IN ('requested','offered','countered')",price,freight,terms,expiry,now(),r.id,s.id,version);if(!changed.meta.changes)throw new ApiError(409,'Request changed or is closed.');return {ok:true};
  }
- if(path[0]==='rfqs'&&path[1]&&method==='PUT'){
+ if(path[0]==='rfqs'&&path[1]&&path[2]==='order'&&method==='POST'){
+  const buyer=user(),r=await one('SELECT * FROM trade_requests WHERE id=? AND buyer_id=?',path[1],buyer);
+  if(!r)throw new ApiError(404,'Quotation not found.');
+  const existing=await one('SELECT * FROM orders WHERE trade_request_id=? AND user_id=?',r.id,buyer);
+  if(existing)return {id:existing.id,total:existing.total,replayed:true,payment:paymentInstructions(existing)};
+  if(r.status!=='accepted'||!r.expires_at||r.expires_at<=now())throw new ApiError(409,'Accept a valid, unexpired quotation first.');
+  const version=integer(body.version,'Quotation version',1,100000000);
+  if(version!==r.version)throw new ApiError(409,'Quotation changed. Refresh before ordering.');
+  const recipient=text(body.recipient,'Recipient',2,80),address=text(body.address,'Address',8,300),expected=integer(body.expectedTotal,'Accepted total',0,10000000000);
+  const subtotal=r.quantity*r.unit_price,total=subtotal+r.freight;
+  if(expected!==total||total>10000000000)throw new ApiError(409,'Review the quotation total.');
+  const method=paymentMethod(body.paymentMethod);if(!['cod','manual_upi'].includes(method))throw new ApiError(400,'Choose COD or UPI for this trade order.');
+  if(method==='manual_upi'&&!runtime.manualUpiEnabled)throw new ApiError(503,'UPI is not configured.');
+  const p=await one("SELECT p.*,s.pin AS shop_pin FROM products p JOIN shops s ON s.id=p.shop_id WHERE p.id=? AND p.shop_id=? AND p.status='approved' AND s.status='approved'",r.product_id,r.shop_id);
+  if(!p||p.sample||!wholesaleCategory(p.category)||!productEnabled(settings,p)||p.stock<r.quantity||r.quantity<p.minimum||(p.mode==='quick'&&p.shop_pin!==r.pin))throw new ApiError(409,'Current stock or delivery is unavailable for this quotation.');
+  const id=uuid(),fid=uuid(),at=now(),due=method==='manual_upi'?new Date(Date.now()+30*60000).toISOString():null,hash=await fingerprint({rfq:r.id,version,recipient,address,total,method});
+  try{await db.batch([stmt('INSERT INTO orders(id,user_id,idempotency_key,request_hash,recipient,address,pin,subtotal,delivery,discount,coupon,total,status,payment,payment_status,payment_due_at,created_at,trade_request_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',id,buyer,'rfq:'+r.id,hash,recipient,address,r.pin,subtotal,r.freight,0,null,total,'draft',method,method==='cod'?'due_on_delivery':'pending',due,at,r.id),stmt("INSERT INTO fulfilments(id,order_id,shop_id,status,updated_at) VALUES(?,?,?,'placed',?)",fid,id,r.shop_id,at),stmt('INSERT INTO order_items(id,order_id,fulfilment_id,product_id,name,unit_price,quantity) VALUES(?,?,?,?,?,?,?)',uuid(),id,fid,p.id,p.name,r.unit_price,r.quantity),stmt("UPDATE orders SET status='placed' WHERE id=?",id),audit('trade.order_created',id)]);}
+  catch{const previous=await one('SELECT * FROM orders WHERE trade_request_id=? AND user_id=?',r.id,buyer);if(previous)return {id:previous.id,total:previous.total,replayed:true,payment:paymentInstructions(previous)};throw new ApiError(409,'Quotation expired or stock changed. Contact the seller.');}
+  return {id,total,replayed:false,payment:paymentInstructions({id,total,payment:method,payment_status:method==='cod'?'due_on_delivery':'pending',payment_due_at:due})};
+ }
+ if(path[0]==='rfqs'&&path[1]&&!path[2]&&method==='PUT'){
   const r=await one('SELECT * FROM trade_requests WHERE id=? AND buyer_id=?',path[1],user());if(!r)throw new ApiError(404,'Request not found.');
   const version=integer(body.version,'Request version',1,100000000);let changed;
   if(body.action==='accept'){
@@ -118,6 +138,34 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   return {id,total:q.total,replayed:false,payment:paymentInstructions({id,total:q.total,payment:method,payment_status:paymentStatus,payment_due_at:due})};
  }
  if(route==='orders'&&method==='GET'){const list=await all("SELECT * FROM orders WHERE user_id=? AND status!='draft' ORDER BY created_at DESC LIMIT 50",user());if(list.length){const ids=list.map(o=>o.id),qs=ids.map(()=>'?').join(',');const items=await all(`SELECT * FROM order_items WHERE order_id IN (${qs})`,...ids),fs=await all(`SELECT f.*,s.name AS shop_name FROM fulfilments f JOIN shops s ON s.id=f.shop_id WHERE f.order_id IN (${qs})`,...ids),events=await all(`SELECT order_id,status,created_at,fulfilment_id FROM order_events WHERE order_id IN (${qs}) ORDER BY id`,...ids),claims=await all(`SELECT id,order_id,reference,status,note,created_at FROM payment_claims WHERE order_id IN (${qs}) ORDER BY created_at DESC`,...ids);for(const o of list){o.items=items.filter(i=>i.order_id===o.id);o.fulfilments=fs.filter(f=>f.order_id===o.id);o.events=events.filter(e=>e.order_id===o.id);o.paymentClaims=claims.filter(c=>c.order_id===o.id);o.paymentInstructions=paymentInstructions(o)}}return {orders:list}}
+ if(route==='returns'&&method==='GET')return {requests:await all('SELECT * FROM return_requests WHERE buyer_id=? ORDER BY created_at DESC LIMIT 100',user())};
+ if(route==='seller/returns'&&method==='GET'){const s=await shop();return {requests:await all('SELECT * FROM return_requests WHERE shop_id=? ORDER BY created_at DESC LIMIT 100',s.id)}}
+ if(route==='admin/returns'&&method==='GET'){mustAdmin();return {requests:await all('SELECT * FROM return_requests ORDER BY created_at DESC LIMIT 100')}}
+ if(route==='returns'&&method==='POST'){
+  const itemId=text(body.itemId,'Order item'),kind=text(body.kind,'Request type'),reason=text(body.reason,'Reason',10,1000);
+  if(!['return','exchange','damaged','missing'].includes(kind))throw new ApiError(400,'Choose a valid request type.');
+  const i=await one("SELECT i.*,f.shop_id,f.status AS fulfilment_status,o.user_id FROM order_items i JOIN fulfilments f ON f.id=i.fulfilment_id JOIN orders o ON o.id=i.order_id WHERE i.id=? AND o.user_id=? AND o.status='placed'",itemId,user());
+  if(!i)throw new ApiError(404,'Order item not found.');if(i.fulfilment_status!=='delivered')throw new ApiError(409,'Return or exchange requests require a delivered order.');
+  const quantity=integer(body.quantity,'Quantity',1,i.quantity),id=uuid();
+  try{await db.batch([stmt("INSERT INTO return_requests(id,order_item_id,order_id,buyer_id,shop_id,product_name,quantity,kind,reason,status,version,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,'requested',1,?,?)",id,i.id,i.order_id,user(),i.shop_id,i.name,quantity,kind,reason,now(),now()),audit('return.requested',id)])}catch{throw new ApiError(409,'A request for this item already exists. Contact support for further changes.')}
+  return {id};
+ }
+ if((path[0]==='seller'||path[0]==='admin')&&path[1]==='returns'&&path[2]&&method==='PUT'){
+  const adminArea=path[0]==='admin';let r;
+  if(adminArea){mustAdmin();r=await one('SELECT * FROM return_requests WHERE id=?',path[2])}else{const s=await shop();if(s.status!=='approved')throw new ApiError(403,'Approved shop required.');r=await one('SELECT * FROM return_requests WHERE id=? AND shop_id=?',path[2],s.id)}
+  if(!r)throw new ApiError(404,'Return request not found.');
+  const status=text(body.status,'Status'),version=integer(body.version,'Version',1,100000000),note=text(body.note,'Decision or progress note',3,1000);
+  const transitions:Record<string,string[]>={requested:['approved','rejected'],approved:['received','rejected'],received:adminArea?['resolved']:[],rejected:[],resolved:[]};
+  if(!transitions[r.status]?.includes(status))throw new ApiError(409,'Invalid return transition.');
+  const change=await db.batch([stmt('UPDATE return_requests SET status=?,note=?,version=version+1,updated_at=? WHERE id=? AND version=? AND status=?',status,note,now(),r.id,version,r.status),audit('return.'+status,r.id)]);
+  if(!change[0].meta.changes)throw new ApiError(409,'Request changed. Refresh before saving.');return {ok:true};
+ }
+ if(path[0]==='seller'&&path[1]==='fulfilments'&&path[2]&&path[3]==='tracking'&&method==='PUT'){
+  const s=await shop();if(s.status!=='approved')throw new ApiError(403,'Approved shop required.');
+  const carrier=text(body.carrier,'Carrier',2,80),tracking=text(body.tracking,'Tracking reference',2,100);
+  const changed=await db.batch([stmt("UPDATE fulfilments SET carrier=?,tracking_reference=? WHERE id=? AND shop_id=? AND status IN ('packing','shipped')",carrier,tracking,path[2],s.id),audit('fulfilment.tracking_updated',path[2])]);
+  if(!changed[0].meta.changes)throw new ApiError(409,'Tracking can only be set for your packing or shipped orders.');return {ok:true};
+ }
  if(path[0]==='orders'&&path[1]&&path[2]==='cancel'&&method==='POST'){const o=await one('SELECT id FROM orders WHERE id=? AND user_id=?',path[1],user());if(!o)throw new ApiError(404,'Order not found.');const result=await db.batch([stmt("UPDATE fulfilments SET status='cancelled',updated_at=? WHERE order_id=? AND status IN ('placed','accepted','packing') AND NOT EXISTS(SELECT 1 FROM fulfilments f2 WHERE f2.order_id=? AND f2.status IN ('shipped','delivered'))",now(),o.id,o.id),audit('order.cancel_requested',o.id)]);if(!result[0].meta.changes)throw new ApiError(409,'Order is already cancelled or has shipped.');return {ok:true}}
  if(path[0]==='orders'&&path[1]&&path[2]==='payment'&&method==='GET'){const order=await one("SELECT * FROM orders WHERE id=? AND user_id=? AND status='placed'",path[1],user());if(!order)throw new ApiError(404,'Order not found.');return {orderId:order.id,payment:paymentInstructions(order),claims:await all('SELECT reference,status,note,created_at FROM payment_claims WHERE order_id=? ORDER BY created_at DESC',order.id)}}
  if(path[0]==='orders'&&path[1]&&path[2]==='payment'&&method==='POST'){

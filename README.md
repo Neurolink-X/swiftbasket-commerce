@@ -106,3 +106,6 @@ Run `supabase/advanced-trade.sql` after product-specifications.sql before produc
 
 ### Sector launch audit
 Industry merchandising links are generated only from enabled categories; fashion, jewellery and packaging get specialised collection navigation, product filters, admin SKU editing and a genuine active-coupon display. The storefront no longer presents seller-entered MRP as a strike-through saving. Active coupon terms are taken from the same records used at checkout. Preview offers are empty. Health checks verify release schema readiness. Production still requires a separate configured SwiftBasket database, migrations, auth/storage and authenticated browser testing.
+
+### Order operations release
+Apply `supabase/order-operations.sql` after advanced-trade.sql before deployment. Accepted unexpired trade quotations can convert once to an atomic COD or manually verified UPI order at negotiated price and freight, with stock reservation and database guards. Shipment tracking is manually entered by the seller. Returns/exchanges are private, versioned, per delivered line, with seller review and admin resolution. No automatic refund, courier pickup, replacement shipment, tax invoice or automatic restocking is implied. Existing order history is preserved.

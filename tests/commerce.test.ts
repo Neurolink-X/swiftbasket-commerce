@@ -16,7 +16,7 @@ const productBody={name:'Test product',category:'Groceries',description:'Fresh i
 async function product(actor=seller,overrides:any={}){const p=await call('seller/products','POST',{...productBody,...overrides},actor);await call('admin/products/'+p.id,'PUT',{status:'approved',version:1});return p.id}
 async function cart(id:string,n:number,actor=buyer){return call('cart','PUT',{productId:id,quantity:n},actor)}
 async function checkout(actor=buyer,key=crypto.randomUUID(),overrides:any={}){const q=await call('checkout/quote','POST',{},actor);return call('checkout','POST',{idempotencyKey:key,recipient:'Test Buyer',address:'123 Example Street',pin:'201301',expectedTotal:q.total,...overrides},actor)}
-beforeEach(()=>{sql?.close();sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');sql.exec(readFileSync('drizzle/0000_flowery_violations.sql','utf8'));sql.exec(readFileSync('drizzle/0001_open_klaw.sql','utf8'));sql.exec(readFileSync('supabase/platform.sql','utf8').split('ALTER TABLE')[0].replace('swiftbasket.',''));sql.exec(readFileSync('db/product-specifications.sqlite.sql','utf8'));sql.exec(readFileSync('db/advanced-trade.sqlite.sql','utf8'));db=binding(sql)});
+beforeEach(()=>{sql?.close();sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');sql.exec(readFileSync('drizzle/0000_flowery_violations.sql','utf8'));sql.exec(readFileSync('drizzle/0001_open_klaw.sql','utf8'));sql.exec(readFileSync('supabase/platform.sql','utf8').split('ALTER TABLE')[0].replace('swiftbasket.',''));sql.exec(readFileSync('db/product-specifications.sqlite.sql','utf8'));sql.exec(readFileSync('db/advanced-trade.sqlite.sql','utf8'));sql.exec(readFileSync('db/order-operations.sqlite.sql','utf8'));db=binding(sql)});
 test('anonymous writes, non-owner admin and cross-origin writes are blocked',async()=>{await denied(()=>call('cart','PUT',{productId:'x',quantity:1},null),401);await denied(()=>call('admin/dashboard','GET',{},buyer),403);await denied(()=>call('seller/register','POST',{},buyer,{origin:'https://evil.test'}),403);assert.equal(scalar('SELECT COUNT(*) n FROM shops'),0)});
 test('admin sample seed is idempotent and product search/filter/sort are database-backed',async()=>{await call('admin/seed','POST');await call('admin/seed','POST');assert.equal(scalar('SELECT COUNT(*) n FROM products'),40);assert.equal((await call('products?category=Groceries')).products.length,4);const search=await call('products?q=headphones');assert.equal(search.products.length,1);const sorted=(await call('products?sort=low')).products;assert.ok(sorted[0].price<=sorted[1].price)});
 test('shop and product approval gates publishing and editing forces re-review',async()=>{await call('seller/register','POST',{name:'Test shop',phone:'9999999999',city:'Noida',pin:'201301'},seller);await denied(()=>call('seller/products','POST',productBody,seller),403);const shopId=(sql.prepare('SELECT id FROM shops').get() as any).id;await call('admin/shops/'+shopId,'PUT',{status:'approved'});const p=await call('seller/products','POST',productBody,seller);assert.equal((await call('products')).total,0);await call('admin/products/'+p.id,'PUT',{status:'approved',version:1});assert.equal((await call('products')).total,1);await call('seller/products/'+p.id,'PUT',{...productBody,version:2},seller);assert.equal((await call('products')).total,0)});
@@ -161,4 +161,26 @@ test('storefront advertises only active real coupons and admin can edit merchant
  await call('admin/coupons','POST',{code:'LAUNCH10',amount:1000,minimum:1000,active:true});await call('admin/coupons','POST',{code:'HIDDEN',amount:500,minimum:0,active:false});
  assert.equal((await call('offers','GET',{},null)).offers[0].code,'LAUNCH10');assert.equal((await call('offers','GET',{},null)).offers.length,1);
  await cart(id,1);const q=await call('checkout/quote','POST',{coupon:'LAUNCH10'},buyer);assert.equal(q.discount,1000);
+});
+
+test('accepted RFQ converts once at negotiated price and freight; return workflow remains private',async()=>{
+ await registerAndApprove();const initial=(await call('platform')).settings;
+ await call('admin/platform','PUT',{...initial,mode:'single',industry:'packaging',enabledCategories:['Corrugated boxes'],shoppingModes:['shop']});
+ const id=await product(seller,{category:'Corrugated boxes',mode:'shop',name:'Trade carton',stock:2000,price:2000,mrp:2500,minimum:10});
+ const r=await call('rfqs','POST',{productId:id,quantity:1200,pin:'201301',notes:'Bulk shipment'},buyer);
+ await call('seller/rfqs/'+r.id,'PUT',{version:1,unitPrice:1000,freight:5000,validDays:7,terms:'Inclusive quote'},seller);await call('rfqs/'+r.id,'PUT',{version:2,action:'accept'},buyer);
+ const b={version:3,recipient:'Test Buyer',address:'123 Example Street',expectedTotal:1205000,paymentMethod:'cod'};
+ await denied(()=>call('rfqs/'+r.id+'/order','POST',b,other),404);await denied(()=>call('rfqs/'+r.id+'/order','POST',{...b,expectedTotal:1},buyer),409);
+ const o=await call('rfqs/'+r.id+'/order','POST',b,buyer);assert.equal(o.total,b.expectedTotal);assert.equal((await call('rfqs/'+r.id+'/order','POST',b,buyer)).id,o.id);assert.equal(scalar('SELECT stock n FROM products'),800);
+ const order=(await call('orders','GET',{},buyer)).orders[0],fid=order.fulfilments[0].id,itemId=order.items[0].id;
+ await denied(()=>call('returns','POST',{itemId,quantity:1,kind:'damaged',reason:'Cartons arrived damaged'},buyer),409);
+ for(const status of ['accepted','packing'])await call('seller/fulfilments/'+fid,'PUT',{status},seller);
+ await call('seller/fulfilments/'+fid+'/tracking','PUT',{carrier:'Local carrier',tracking:'TEST123'},seller);
+ for(const status of ['shipped','delivered'])await call('seller/fulfilments/'+fid,'PUT',{status},seller);
+ const ret=await call('returns','POST',{itemId,quantity:1,kind:'damaged',reason:'Cartons arrived damaged'},buyer);
+ assert.equal((await call('returns','GET',{},other)).requests.length,0);await denied(()=>call('returns','POST',{itemId,quantity:1,kind:'return',reason:'Duplicate request'},buyer),409);
+ await call('seller/returns/'+ret.id,'PUT',{version:1,status:'approved',note:'Return accepted'},seller);await call('seller/returns/'+ret.id,'PUT',{version:2,status:'received',note:'Item received'},seller);
+ await denied(()=>call('seller/returns/'+ret.id,'PUT',{version:3,status:'resolved',note:'Done'},seller),409);
+ await call('admin/returns/'+ret.id,'PUT',{version:3,status:'resolved',note:'Resolution recorded; no automatic refund'});
+ assert.equal((await call('returns','GET',{},buyer)).requests[0].status,'resolved');assert.equal(scalar('SELECT stock n FROM products'),800);
 });
