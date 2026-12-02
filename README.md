@@ -181,3 +181,5 @@ The Books preset defaults to the independent Books category and marketplace mode
 
 ### Combination stores
 Active sector directory and API sector filter use the same enabled category groups. Overlapping categories are deduplicated in the unified catalogue. Selected-sector homepage highlights and lazy shelves are round-robin balanced (up to six shelves). Every active group remains accessible in the directory. Changing an unrelated setting does not fail solely because a previously configured product clip was archived; public clip eligibility still requires active approved in-stock products. No stock or history is deleted.
+
+Admin configuration preview includes the actual active category grouping and current database snapshot of approved real listings hidden/restored by the draft, without changing inventory. Explicit presets can change branding; fine-tuning selected sectors/categories preserves custom copy and accent. Suggested copy/services can be reapplied manually. Tests cover all nonempty 12-sector combinations, a mixed-vendor quick/marketplace basket and scope changes preserving order history. No production load guarantee or data deletion.

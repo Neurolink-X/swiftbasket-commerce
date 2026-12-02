@@ -296,6 +296,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
  }
  if(route==='admin/catalogue-summary'&&method==='GET'){
    const groups=await all("SELECT p.category,p.mode,p.sample,p.status,s.status AS shop_status,COUNT(*) AS count,SUM(CASE WHEN p.stock<=5 THEN 1 ELSE 0 END) AS low_stock FROM products p JOIN shops s ON s.id=p.shop_id GROUP BY p.category,p.mode,p.sample,p.status,s.status");
+   if(url.searchParams.get('view')==='impact')return {settings,groups};
    const counts=settings.enabledCategories.map(category=>{const rows=groups.filter(g=>g.category===category&&settings.shoppingModes.includes(g.mode));const real=rows.filter(g=>!g.sample);return {category,products:real.reduce((n,g)=>n+Number(g.count),0),published:real.filter(g=>g.status==='approved'&&g.shop_status==='approved').reduce((n,g)=>n+Number(g.count),0),pending:real.filter(g=>g.status==='pending').reduce((n,g)=>n+Number(g.count),0),lowStock:real.filter(g=>g.status==='approved'&&g.shop_status==='approved').reduce((n,g)=>n+Number(g.low_stock),0),samples:rows.filter(g=>g.sample).reduce((n,g)=>n+Number(g.count),0)}});
    return {settings,counts,groups,merchantShops:await all("SELECT id,name,city FROM shops WHERE status='approved' AND sample=0 ORDER BY name,id LIMIT 200")};
   }

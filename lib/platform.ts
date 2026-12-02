@@ -40,6 +40,15 @@ export function scopedDefaults(sectors:Sector[],chosen?:string[]):Partial<Platfo
  const quick=active.includes('grocery'),shop=active.some(k=>k!=='grocery');
  return {mode:'selected',industry:primary,selectedSectors,enabledCategories,shoppingModes:[...(quick?['quick']:[]),...(shop?['shop']:[])],accent:industries[primary].accent,headline:onlyBoxes?'Corrugated boxes for your business.':active.length===1?industries[primary].headline:('Shop '+names).slice(0,100),tagline:onlyBoxes?'Compare box dimensions, ply, pack counts and current stock.':active.length===1?industries[primary].tagline:('Explore '+names+'.').slice(0,180)};
 }
+/** Preserve edited branding while updating automatic sector-generated copy. */
+export function reviseSectorScope(s:PlatformSettings,sectors:Sector[],chosen?:string[]):Partial<PlatformSettings>{
+ const next=scopedDefaults(sectors,chosen),previous=scopedDefaults(s.selectedSectors||activeSectors(s),s.enabledCategories);
+ const oldAutoModes=previous.shoppingModes||[],newAutoModes=next.shoppingModes||[];
+ const customModes=s.shoppingModes.some(m=>!oldAutoModes.includes(m))||oldAutoModes.some(m=>!s.shoppingModes.includes(m));
+ return {...next,headline:s.headline===previous.headline?next.headline:s.headline,tagline:s.tagline===previous.tagline?next.tagline:s.tagline,accent:s.accent,shoppingModes:customModes&&newAutoModes.length?[...new Set([...s.shoppingModes.filter(m=>newAutoModes.includes(m)),...newAutoModes.filter(m=>!oldAutoModes.includes(m))])]:newAutoModes};
+}
+export type ScopeCount={category:string;mode:string;sample:number;status:string;shop_status:string;count:number};
+export function scopeImpact(current:PlatformSettings,draft:PlatformSettings,rows:ScopeCount[]){let currentPublished=0,nextPublished=0,hidden=0,restored=0;for(const row of rows){if(Number(row.sample)!==0||row.status!=='approved'||row.shop_status!=='approved')continue;const n=Number(row.count),a=productEnabled(current,row),b=productEnabled(draft,row);if(a)currentPublished+=n;if(b)nextPublished+=n;if(a&&!b)hidden+=n;if(!a&&b)restored+=n}return {currentPublished,nextPublished,hidden,restored}}
 export function validatePlatform(b:any):PlatformSettings{
  if(!['multi','single','selected'].includes(b.mode)||!Object.hasOwn(industries,b.industry))throw new ApiError(400,'Choose a supported platform mode and industry.');
  if(!Array.isArray(b.enabledCategories)||!b.enabledCategories.length||b.enabledCategories.some((c:unknown)=>typeof c!=='string'||!categories.includes(c)))throw new ApiError(400,'Enable at least one supported category.');
