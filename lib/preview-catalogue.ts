@@ -8,6 +8,7 @@ export function previewCatalogue(request:Request,path:string[]){
  if(path.join('/')==='catalogue/schema'){const category=url.searchParams.get('category');if(category&&!defaultPlatform.enabledCategories.includes(category))return null;return {version:defaultPlatform.version,categories:catalogueSchema(category?[category]:defaultPlatform.enabledCategories,defaultPlatform.shoppingModes),setupPending:true};}
  if(path.join('/')==='boxes/suppliers')return {items:[],page:1,hasMore:false,setupPending:true};
  if(path.join('/')==='vendors')return {items:[],page:1,hasMore:false,setupPending:true};
+ if(path.join('/')==='frequently-bought')return {items:[],setupPending:true};
  if(path.join('/')==='product-clips')return {items:[],setupPending:true};
  if(path.join('/')==='recommendations'){if(url.searchParams.get('sample')!=='true')return {items:[],setupPending:true};const category=url.searchParams.get('category'),exclude=new Set((url.searchParams.get('exclude')||'').split(','));return {items:products.filter(p=>productEnabled(defaultPlatform,p)&&p.category===category&&!exclude.has(p.id)).slice(0,6),setupPending:true}}
  if(path.join('/')==='offers')return {offers:[],setupPending:true};
@@ -17,6 +18,7 @@ export function previewCatalogue(request:Request,path:string[]){
  if(path[1]){const p=products.find(p=>p.id===path[1]&&productEnabled(defaultPlatform,p));return p?{product:p,reviews:[],setupPending:true}:null}
  const intent=searchIntent(url.searchParams.get('q')||''),q=intent.query.toLowerCase(),category=url.searchParams.get('category'),mode=url.searchParams.get('mode');const search=q?catalogueSearch(q):null;let list=products.filter(p=>productEnabled(defaultPlatform,p)&&(!search||(search.terms.length>0&&search.terms.every(variants=>variants.some(v=>[p.name,p.category,p.size,p.description,p.specifications].some(field=>field.toLowerCase().includes(v))))))&&(!category||category==='All'||p.category===category)&&(!mode||mode==='all'||p.mode===mode));
  const sector=url.searchParams.get('sector');if(sector&&sector!=='all'){const group=sectorGroups(defaultPlatform).find(g=>g.key===sector);list=list.filter(p=>group?.categories.includes(p.category))}if(url.searchParams.has('isbn')||url.searchParams.has('vendor')||url.searchParams.get('real')==='1')list=[];
+ if(url.searchParams.get('listing')&&url.searchParams.get('listing')!=='Single')list=[];
  for(const [key,value] of url.searchParams)if(key.startsWith('spec_'))list=list.filter(p=>sampleBoxSpecs[Number(p.id.replace('sample-',''))]?.[key.slice(5)]===value); // explicitly illustrative box specifications only
  if(url.searchParams.has('barcode')){const code=url.searchParams.get('barcode')||'';list=list.filter(p=>'SB-'+p.id.toUpperCase()===code.toUpperCase())}
  const min=url.searchParams.get('minPrice')||intent.minPrice,max=url.searchParams.get('maxPrice')||intent.maxPrice;if(min)list=list.filter(p=>p.price>=Number(min));if(max)list=list.filter(p=>p.price<=Number(max));if(url.searchParams.get('inStock')==='true')list=list.filter(p=>p.stock>0);

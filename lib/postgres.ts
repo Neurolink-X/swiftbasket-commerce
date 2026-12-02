@@ -1,6 +1,6 @@
 import pg from 'pg';
 import type {DatabaseBinding,Statement,QueryResult} from './database';
-const tables=new Set(['platform_settings','accounts','addresses','audit_log','carts','coupons','fulfilments','order_events','order_items','orders','products','reviews','shops','tickets','wishlists','payment_claims','trade_requests','business_profiles','return_requests','api_rate_limits','suppliers','purchase_orders','warehouses','warehouse_stock','warehouse_moves','warehouse_allocations','delivery_slots','box_production','box_production_events','seller_onboarding','product_requests','category_requests','ticket_messages','product_price_history','seller_transfer_records','listing_reports']);
+const tables=new Set(['platform_settings','accounts','addresses','audit_log','carts','coupons','fulfilments','order_events','order_items','orders','products','reviews','shops','tickets','wishlists','payment_claims','trade_requests','business_profiles','return_requests','api_rate_limits','suppliers','purchase_orders','warehouses','warehouse_stock','warehouse_moves','warehouse_allocations','delivery_slots','box_production','box_production_events','seller_onboarding','product_requests','category_requests','ticket_messages','product_price_history','seller_transfer_records','order_refund_records','shipment_refund_records','bundle_components','bundle_reservations','listing_reports']);
 /** Only server-authored templates enter this adapter. Values always use PostgreSQL bind parameters. */
 export function postgresQuery(source:string){
  let n=0;let quoted=false;let query='';
