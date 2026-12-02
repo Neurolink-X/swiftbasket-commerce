@@ -5,6 +5,7 @@ import { seedProducts } from './seed-products';
 import {featurePolicy} from './feature-policy';
 import {maxQuantity,unitPrice,wholesaleCategory,specFields} from './product-specifications';
 import {csvHeaders,csvProducts,exportProduct,internalSku} from './catalogue-tools';
+import {boundedJson} from './request-safety';
 import {metalQuote} from './metal-pricing';
 import {paymentInstructions,paymentMethod,paymentReference} from './payments';
 type Identity={userId:string;email:string;displayName:string}|null;
@@ -25,7 +26,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
  if(!['GET','HEAD'].includes(method)){
   user();const origin=request.headers.get('origin');if(!origin||origin!==url.origin)throw new ApiError(403,'Cross-origin writes are not permitted.');
   if(!request.headers.get('content-type')?.startsWith('application/json'))throw new ApiError(415,'JSON content is required.');
-  const raw=await request.text();if(new TextEncoder().encode(raw).length>65536)throw new ApiError(413,'Request is too large.');try{body=JSON.parse(raw)}catch{throw new ApiError(400,'Invalid JSON request.')}if(!body||typeof body!=='object'||Array.isArray(body))throw new ApiError(400,'Request must be an object.');
+  body=await boundedJson(request);
  }
  if(identity)await run('INSERT OR IGNORE INTO accounts(id,email,name,created_at) VALUES(?,?,?,?)',identity.userId,identity.email,identity.displayName.slice(0,120),now());
  const settings=await readPlatform(db);
@@ -48,7 +49,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
  }
  if(route==='products'&&method==='GET'){
   const query=(url.searchParams.get('q')||'').trim().slice(0,100),category=url.searchParams.get('category')||'',mode=url.searchParams.get('mode')||'';
-  const page=Math.max(1,Math.min(1000,Number(url.searchParams.get('page'))||1)),limit=Math.max(1,Math.min(24,Math.floor(Number(url.searchParams.get('limit'))||24)));
+  const page=integer(Number(url.searchParams.get('page')||1),'Page',1,1000),limit=integer(Number(url.searchParams.get('limit')||24),'Limit',1,24);
   let where="p.status='approved' AND s.status='approved' AND p.category IN ("+settings.enabledCategories.map(()=>'?').join(',')+") AND p.mode IN ("+settings.shoppingModes.map(()=>'?').join(',')+")",args:any[]=[...settings.enabledCategories,...settings.shoppingModes];
   if(query){where+=' AND (p.name LIKE ? ESCAPE \'\\\' OR p.category LIKE ? ESCAPE \'\\\' OR p.size LIKE ? ESCAPE \'\\\' OR p.description LIKE ? ESCAPE \'\\\' OR p.specifications LIKE ? ESCAPE \'\\\')';const like='%'+query.replace(/[\\%_]/g,'\\$&')+'%';args.push(like,like,like,like,like)}
   if(category&&category!=='All'){where+=' AND p.category=?';args.push(category)}if(['quick','shop'].includes(mode)){where+=' AND p.mode=?';args.push(mode)}
