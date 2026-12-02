@@ -1,6 +1,6 @@
 import pg from 'pg';
 import type {DatabaseBinding,Statement,QueryResult} from './database';
-const tables=new Set(['platform_settings','accounts','addresses','audit_log','carts','coupons','fulfilments','order_events','order_items','orders','products','reviews','shops','tickets','wishlists','payment_claims','trade_requests','business_profiles','return_requests','api_rate_limits','suppliers','purchase_orders','warehouses','warehouse_stock','warehouse_moves','warehouse_allocations','delivery_slots','box_production','box_production_events']);
+const tables=new Set(['platform_settings','accounts','addresses','audit_log','carts','coupons','fulfilments','order_events','order_items','orders','products','reviews','shops','tickets','wishlists','payment_claims','trade_requests','business_profiles','return_requests','api_rate_limits','suppliers','purchase_orders','warehouses','warehouse_stock','warehouse_moves','warehouse_allocations','delivery_slots','box_production','box_production_events','seller_onboarding','product_requests','category_requests']);
 /** Only server-authored templates enter this adapter. Values always use PostgreSQL bind parameters. */
 export function postgresQuery(source:string){
  let n=0;let quoted=false;let query='';
