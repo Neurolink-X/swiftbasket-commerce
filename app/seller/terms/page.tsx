@@ -1,0 +1,3 @@
+import {sellerTerms,sellerTermsVersion} from '../../../lib/seller-terms';
+export const metadata={title:'Seller terms and onboarding fees'};
+export default function SellerTerms(){return <main className="workspace-content"><section className="panel"><h1>Sell with SwiftBasket</h1><p>Focus on your products and customers, not website maintenance.</p><h2>₹99 one-time onboarding</h2><p>Free product listing and catalogue management. No monthly website subscription.</p><p>Terms version: {sellerTermsVersion}</p>{sellerTerms.map(([title,body])=><section key={title}><h2>{title}</h2><p>{body}</p></section>)}<div className="row-buttons"><a href="/seller" className="primary">Start selling</a><a href="/account/support" className="secondary">Contact support</a></div></section></main>}
