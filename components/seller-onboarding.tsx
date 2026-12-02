@@ -5,7 +5,7 @@ const states=[['01','Jammu & Kashmir'],['02','Himachal Pradesh'],['03','Punjab']
 export default function SellerOnboarding({shopId,admin=false,onChanged,onStatus}:{shopId:string;admin?:boolean;onChanged:()=>void;onStatus?:(data:any)=>void}){
  const [data,setData]=useState<any>(null),[err,setErr]=useState(''),[busy,setBusy]=useState(false),[tax,setTax]=useState('gst'),[doc,setDoc]=useState<any>(null),[notice,setNotice]=useState('');
  const base='/api/'+(admin?'admin/seller-onboarding/'+encodeURIComponent(shopId):'seller/onboarding');
- async function request(path='',method='GET',body?:any){const r=await fetch(base+path,{method,cache:'no-store',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
+ async function request(path='',method='GET',body?:any){const r=await fetch(base+path,{method,cache:'no-store',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');if(method!=='GET')(window as any).sbChanged?.(base);return d}
  async function refresh(){const next=await request();setData(next);onStatus?.(next)}
  useEffect(()=>{setDoc(null);setData(null);setErr('');void refresh().catch(e=>setErr(e.message))},[shopId,admin]);
  async function work(fn:()=>Promise<void>){if(busy)return;setBusy(true);setErr('');setNotice('');try{await fn();await refresh();onChanged()}catch(e:any){setErr(e.message)}finally{setBusy(false)}}
