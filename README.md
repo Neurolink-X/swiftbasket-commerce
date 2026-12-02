@@ -159,3 +159,5 @@ Admin loads only the active dashboard view: exact aggregated overview counts, re
 
 ### Scheduled delivery capacity
 Apply supabase/delivery-slots.sql after warehouses.sql. Owner and merchants can publish optional quick-delivery windows (IST input, UTC persistence), with 1–1,000 fulfilment reservations. Checkout offers currently eligible slots per merchant/PIN. Atomic DB guard reserves capacity and freezes window details in the fulfilment; cancellation releases the slot. Old orders and standard seller-arranged delivery remain supported. No courier routing or guaranteed arrival, automatic overlapping-window capacity pooling, or wholesale scheduling is implied. Migration must be verified before release.
+
+Seller overview now uses exact merchant aggregates (delivered item value excludes sandbox orders; not payout or net revenue). Seller order view loads 40 scoped fulfilments per page, with status and product/order search; other seller tabs no longer download the full legacy dashboard. Existing legacy endpoint stays compatible. Delivery booking regression covers PostgreSQL trigger behavior as well as SQLite.
