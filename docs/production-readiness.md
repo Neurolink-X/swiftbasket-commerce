@@ -1,0 +1,6 @@
+# Production recovery and commercial launch gates
+- Apply supabase/price-history-transfers.sql before releasing this change.
+- Recovery: export encrypted database backups, auth configuration and separate object storage exports using approved provider procedures. Protect encryption keys separately. Restore to an isolated environment, reconcile row counts and test representative orders before declaring recoverability.
+- Transfer records document externally completed transfers only. No payable calculation, automated payout, GST/TDS/TCS, split transfers or reversal. One unique reference per fulfilment. Late returns and corrections need manual reconciliation.
+- Benchmark representative data at 10k and 100k SKUs and concurrent checkout; report p95/p99 and browser Core Web Vitals. Never run destructive load tests on production.
+- Pending: delegated staff access, statutory invoice and tax classification, actual courier contract and tracking, real inventory, verified production upload, restore drill and production load test. No claim of completion.
