@@ -1,0 +1,4 @@
+export const accountSections=['profile','orders','addresses','wishlist','support','rfqs','returns','business','payments','security'] as const;
+export type AccountSection=typeof accountSections[number];
+export function isAccountSection(value:unknown):value is AccountSection{return typeof value==='string'&&(accountSections as readonly string[]).includes(value)}
+export function accountHref(section:AccountSection){return '/account/'+section}
