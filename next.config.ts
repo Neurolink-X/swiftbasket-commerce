@@ -6,6 +6,6 @@ const nextConfig: NextConfig = {
  {key:'X-Frame-Options',value:'DENY'},
  {key:'Referrer-Policy',value:'strict-origin-when-cross-origin'},
  {key:'Permissions-Policy',value:'camera=(), microphone=(), geolocation=()'}
- ]}]}
+  ]},...['/admin','/seller','/account','/login','/auth','/api'].map(path=>({source:path+'/:path*',headers:[{key:'X-Robots-Tag',value:'noindex, nofollow'}]}))]}
 };
 export default nextConfig;
