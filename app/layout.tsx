@@ -5,6 +5,7 @@ import type {Metadata} from 'next';
 import './globals.css';
 import './workspace-compact.css';
 import './customer-account.css';
+import './auth-verification.css';
 import '../public/store-loading.css';
 import '../public/store-loading-feedback.css';
 import '../public/interaction-focus.css';

@@ -5,3 +5,6 @@ export function authMessage(error:any){const code=error?.code;if(code==='weak_pa
 
 export const MIN_PASSWORD_LENGTH=8;
 export function validNewPassword(password:string){return password.length>=MIN_PASSWORD_LENGTH&&password.length<=128}
+
+export type ConfirmationPurpose='signup'|'otp'|'reset';
+export function confirmationPurpose(value:unknown):ConfirmationPurpose{return value==='recovery'||value==='reset'?'reset':value==='magiclink'||value==='otp'?'otp':'signup'}
