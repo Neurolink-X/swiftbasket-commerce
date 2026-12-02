@@ -1,7 +1,9 @@
 'use strict';
-let navigationSequence=0,navigationController,routeRead;window.routeCatalogue=params=>{if(routeRead?.key===params.toString()){const work=routeRead.work;routeRead=null;return work}return null};
+let navigationSequence=0,navigationController,routeRead,renderedRoute=location.pathname+location.search;window.routeCatalogue=params=>{if(routeRead?.key===params.toString()){const work=routeRead.work;routeRead=null;return work}return null};
 window.navigateStore=async function(url,{pop=false}={}){
  const target=new URL(url,location.origin);if(target.origin!==location.origin)return location.assign(url);
+ const destination=target.pathname+target.search;if(!pop&&destination===renderedRoute&&!document.body.classList.contains('store-navigating'))return;
+ if(!pop){const next={storeRoute:true,pendingRoute:true};if(history.state?.pendingRoute)history.replaceState(next,'',destination+target.hash);else history.pushState(next,'',destination+target.hash)}
  const seq=++navigationSequence;navigationController?.abort();navigationController=new AbortController();catalogueController?.abort();requestId++;
  document.body.classList.add('store-navigating');clearTimeout(searchTimer);$('#result-count').textContent='Opening collection…';showCatalogueLoading();
  const match=target.pathname.match(/^\/shop\/(category|sector|mode)\/([a-z0-9-]+)$/),kind=match?.[1],slug=match?.[2],nextCategory=kind==='category'?cats.find(([name])=>categorySlug(name)===slug)?.[0]:'All',nextMode=kind==='mode'&&['quick','shop'].includes(slug)?slug:'all';
@@ -21,7 +23,7 @@ window.navigateStore=async function(url,{pop=false}={}){
   document.title=doc.title;
   const meta=document.querySelector('meta[name="description"]');if(meta)meta.content=doc.querySelector('meta[name="description"]')?.content||'';
   document.querySelector('meta[name="robots"]')?.remove();const robots=doc.querySelector('meta[name="robots"]');if(robots)document.head.append(document.importNode(robots,true));
-  if(!pop)history.pushState({storeRoute:true},'',target.pathname+target.search+target.hash);
+  renderedRoute=destination;history.replaceState({storeRoute:true},'',target.pathname+target.search+target.hash);
   const q=target.searchParams;category=shopScope.shopCategory||'All';sectorFilter=shopScope.shopSector||'all';mode=shopScope.shopMode||'all';page=1;vendorId='';barcodeQuery='';savedOnly=false;selectedSpecs={};
   $('#search').value=(q.get('q')||'').slice(0,100);$('#in-stock').checked=false;$('#min-price').value='';$('#max-price').value='';$('#sort').value='featured';$('#catalogue-refine').open=false;
   for(const f of catalogueSchema[category]?.facets||[]){const v=q.get('spec_'+f.key)||(['genre','ply'].includes(f.key)?q.get(f.key):null);if(v&&v.length<=150&&(!f.fixed||f.options.includes(v)))selectedSpecs[f.key]=v}
@@ -30,10 +32,10 @@ window.navigateStore=async function(url,{pop=false}={}){
   renderDiscovery();$('#results-title').textContent=shopScope.shopTitle||document.body.dataset.catalogueTitle||'Discover products';updateCartReminder();document.dispatchEvent(new Event('swiftbasket:route-changed'));window.scrollTo(0,0);await load();
   if(seq!==navigationSequence)return;
   if(!shopScope.shopKind){void loadCollections();void loadOffers();void loadClips();void loadVendors();void loadRecentlyViewed();void loadRecommendations('#recommended-section','',[],8)}
- }catch(e){if(e.name!=='AbortError'&&seq===navigationSequence){if(!navigator.onLine){$('#products').removeAttribute('aria-busy');$('#products').replaceChildren();$('#empty').hidden=false;$('#empty').querySelector('h3').textContent='Connection unavailable';$('#empty').querySelector('p').textContent='Reconnect and select the collection again.';$('#result-count').textContent='Offline';renderDiscovery()}else location.assign(target.href)}}
+ }catch(e){if(e.name!=='AbortError'&&seq===navigationSequence){if(!navigator.onLine){$('#products').removeAttribute('aria-busy');$('#products').replaceChildren();$('#empty').hidden=false;$('#empty').querySelector('h3').textContent='Connection unavailable';$('#empty').querySelector('p').textContent='Reconnect and select the collection again.';$('#result-count').textContent='Offline';renderDiscovery()}else location.replace(target.href)}}
  finally{if(seq===navigationSequence){routeRead=null;document.body.classList.remove('store-navigating')}}
 };
 history.replaceState({...history.state,storeRoute:true},'',location.href);
-window.addEventListener('popstate',()=>window.navigateStore(location.href,{pop:true}));
+window.addEventListener('popstate',()=>{const active=document.querySelector('dialog[open]');if(active){active.close();detailSeq++;if(location.pathname+location.search===renderedRoute&&!document.body.classList.contains('store-navigating'))return}if(location.pathname+location.search===renderedRoute&&!document.body.classList.contains('store-navigating'))return;void window.navigateStore(location.href,{pop:true})});
 document.addEventListener('click',e=>{const a=e.target.closest?.('main a[href],header a.logo');if(!a||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||a.target||a.hasAttribute('download'))return;const u=new URL(a.href,location.origin);if(u.origin!==location.origin||!(u.pathname==='/'||/^\/shop\/(category|sector|mode)\/[a-z0-9-]+$/.test(u.pathname)))return;e.preventDefault();void window.navigateStore(u.href)});
 document.addEventListener('click',e=>{const button=e.target.closest?.('[data-budget]');if(!button)return;const n=Number(button.dataset.budget);if(!Number.isFinite(n)||n<0)return;$('#max-price').value=n?String(n):'';page=1;void load();$('#shelves').scrollIntoView({block:'start',behavior:'smooth'})});
