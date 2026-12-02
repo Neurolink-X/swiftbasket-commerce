@@ -1,7 +1,7 @@
 import {test,before,after} from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {PGlite} from '@electric-sql/pglite';import {bindingForPool,postgresQuery} from '../lib/postgres';import {handleCommerce} from '../lib/commerce';import {ApiError} from '../lib/domain';
 const owner={userId:'owner-pg',email:'owner@example.test',displayName:'Owner'},seller={userId:'seller-pg',email:'seller@example.test',displayName:'Seller'},buyer={userId:'buyer-pg',email:'buyer@example.test',displayName:'Buyer'};
 let p:PGlite,db:any;
-before(async()=>{p=new PGlite();await p.exec('CREATE ROLE anon; CREATE ROLE authenticated;');await p.exec(readFileSync('supabase/schema.sql','utf8'));await p.exec(readFileSync('supabase/platform.sql','utf8'));const query=async(sql:string,args:any[]=[])=>{const r=await p.query(sql,args);return {rows:r.rows,rowCount:r.affectedRows??r.rows.length}};db=bindingForPool({query,connect:async()=>({query,release(){}})} as any)});
+before(async()=>{p=new PGlite();await p.exec('CREATE ROLE anon; CREATE ROLE authenticated;');await p.exec(readFileSync('supabase/schema.sql','utf8'));await p.exec(readFileSync('supabase/platform.sql','utf8'));await p.exec(readFileSync('supabase/product-specifications.sql','utf8'));await p.exec(readFileSync('supabase/advanced-trade.sql','utf8'));await p.exec(readFileSync('supabase/order-operations.sql','utf8'));await p.exec(readFileSync('supabase/catalogue-operations.sql','utf8'));const query=async(sql:string,args:any[]=[])=>{const r=await p.query(sql,args);return {rows:r.rows,rowCount:r.affectedRows??r.rows.length}};db=bindingForPool({query,connect:async()=>({query,release(){}})} as any)});
 after(async()=>p?.close());
 async function call(path:string,method='GET',body:any={},identity:any=owner){return handleCommerce(new Request('https://pg.test/api/'+path,{method,headers:method==='GET'?{}:{origin:'https://pg.test','content-type':'application/json'},body:method==='GET'?undefined:JSON.stringify(body)}),path.split('?')[0].split('/'),{db,identity,ownerEmail:owner.email}) as Promise<any>}
 async function denied(fn:()=>Promise<any>,status:number){await assert.rejects(fn,(e:any)=>e instanceof ApiError&&e.status===status)}
@@ -15,3 +15,29 @@ test('Postgres transaction rollback protects inventory when any item fails',asyn
 test('Supabase browser roles cannot directly read private customer records',async()=>{await p.exec('SET ROLE authenticated');try{await assert.rejects(()=>p.query('SELECT * FROM swiftbasket.orders'))}finally{await p.exec('RESET ROLE')}});
 test('Postgres buy-again history is private and catalogue price/PIN filters work',async()=>{assert.ok((await call('buy-again','GET',{},buyer)).items.some((i:any)=>i.id===productId));assert.equal((await call('buy-again','GET',{},seller)).items.length,0);const list=await call('products?pin=201302&minPrice=10000&maxPrice=30000&inStock=true');assert.ok(list.products.every((i:any)=>i.mode==='shop'&&i.price>=10000&&i.price<=30000));await denied(()=>call('products?minPrice=300&maxPrice=100'),400)});
 test('Postgres industry settings are versioned, private and enforce checkout restrictions',async()=>{const settings=(await call('platform')).settings;await call('admin/platform','PUT',{...settings,mode:'single',industry:'fashion',brandName:'Clothing test',enabledCategories:['Fashion'],shoppingModes:['shop']});assert.equal((await call('products')).total,6);await denied(()=>call('products/'+productId),404);await denied(()=>call('cart','PUT',{productId,quantity:1},buyer),409);await denied(()=>call('admin/platform','PUT',settings),409);await p.exec('SET ROLE authenticated');try{await assert.rejects(()=>p.query('SELECT * FROM swiftbasket.platform_settings'))}finally{await p.exec('RESET ROLE')}});
+
+test('Postgres wholesale prices and quantity are verified by the database trigger',async()=>{
+ const initial=(await call('platform')).settings;await call('admin/platform','PUT',{...initial,mode:'single',industry:'packaging',enabledCategories:['Corrugated boxes'],shoppingModes:['shop']});
+ const id=(await call('seller/products','POST',{name:'Trade carton',category:'Corrugated boxes',mode:'shop',description:'Wholesale carton for shipping',size:'Pack of 10',price:2000,mrp:2500,stock:100,minimum:10,bulkMin:50,bulkPrice:1500,specifications:{ply:'5'},image:'https://images.unsplash.com/photo-1546435770-a3e426bf472b'},seller)).id;
+ await call('admin/products/'+id,'PUT',{status:'approved',version:1});await denied(()=>call('cart','PUT',{productId:id,quantity:9},buyer),409);await call('cart','PUT',{productId:id,quantity:50},buyer);
+ const q=await call('checkout/quote','POST',{},buyer);assert.equal(q.subtotal,75000);
+ const o=await call('checkout','POST',{idempotencyKey:crypto.randomUUID(),recipient:'Test Buyer',address:'123 Example Street',pin:'201301',expectedTotal:q.total,paymentMethod:'cod'},buyer);assert.equal(o.total,75000);
+ const result=await p.query('SELECT stock FROM swiftbasket.products WHERE id=$1',[id]);assert.equal(Number((result.rows[0] as any).stock),50);
+});
+
+test('Postgres private trade tables and extra tier pricing',async()=>{
+ const id=(await call('seller/products','POST',{name:'Tier carton',category:'Corrugated boxes',mode:'shop',description:'Wholesale carton for shipping',size:'Pack',price:2000,mrp:2500,stock:300,minimum:10,bulkMin:50,bulkPrice:1800,bulkMin2:100,bulkPrice2:1500,bulkMin3:200,bulkPrice3:1200,image:'https://images.unsplash.com/photo-1546435770-a3e426bf472b'},seller)).id;
+ await call('admin/products/'+id,'PUT',{status:'approved',version:1});await call('cart','PUT',{productId:id,quantity:200},buyer);const q=await call('checkout/quote','POST',{},buyer);assert.equal(q.subtotal,240000);
+ await call('checkout','POST',{idempotencyKey:crypto.randomUUID(),recipient:'Test Buyer',address:'123 Example Street',pin:'201301',expectedTotal:q.total,paymentMethod:'cod'},buyer);
+ const r=await call('rfqs','POST',{productId:id,quantity:500,pin:'201301',notes:'Business order'},buyer);await call('seller/rfqs/'+r.id,'PUT',{version:1,unitPrice:1000,freight:5000,validDays:7,terms:'Inclusive price'},seller);await call('rfqs/'+r.id,'PUT',{version:2,action:'accept'},buyer);
+ await p.exec('SET ROLE authenticated');try{await assert.rejects(()=>p.query('SELECT * FROM swiftbasket.trade_requests'));await assert.rejects(()=>p.query('SELECT * FROM swiftbasket.business_profiles'))}finally{await p.exec('RESET ROLE')}
+});
+
+test('Postgres negotiated checkout uses the accepted RFQ price and unique order reference',async()=>{
+ const id=(await call('seller/products','POST',{name:'RFQ carton',category:'Corrugated boxes',mode:'shop',description:'Wholesale carton for shipping',size:'Pack',price:2000,mrp:2500,stock:1500,image:'https://images.unsplash.com/photo-1546435770-a3e426bf472b'},seller)).id;
+ await call('admin/products/'+id,'PUT',{status:'approved',version:1});const r=await call('rfqs','POST',{productId:id,quantity:1200,pin:'201301',notes:'Trade request'},buyer);await call('seller/rfqs/'+r.id,'PUT',{version:1,unitPrice:1000,freight:5000,validDays:7,terms:'Inclusive price'},seller);await call('rfqs/'+r.id,'PUT',{version:2,action:'accept'},buyer);
+ const b={version:3,recipient:'Test Buyer',address:'123 Example Street',expectedTotal:1205000,paymentMethod:'cod'};
+ const o=await call('rfqs/'+r.id+'/order','POST',b,buyer);assert.equal(o.total,b.expectedTotal);assert.equal((await call('rfqs/'+r.id+'/order','POST',b,buyer)).id,o.id);
+ assert.equal(Number(((await p.query('SELECT stock FROM swiftbasket.products WHERE id=$1',[id])).rows[0] as any).stock),300);
+ await p.exec('SET ROLE authenticated');try{await assert.rejects(()=>p.query('SELECT * FROM swiftbasket.return_requests'))}finally{await p.exec('RESET ROLE')}
+});
