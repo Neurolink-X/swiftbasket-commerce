@@ -14,17 +14,17 @@ CREATE INDEX IF NOT EXISTS return_requests_shop_idx ON return_requests(shop_id,c
 ALTER TABLE return_requests ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON return_requests FROM PUBLIC,anon,authenticated;
 CREATE OR REPLACE FUNCTION swiftbasket.item_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=swiftbasket,pg_catalog AS $$
-DECLARE p products%ROWTYPE; s shops%ROWTYPE; o orders%ROWTYPE; r trade_requests%ROWTYPE;
+DECLARE p products%ROWTYPE; s shops%ROWTYPE; order_row orders%ROWTYPE; r trade_requests%ROWTYPE;
 BEGIN
  IF NEW.quantity<1 OR NEW.quantity>100000 THEN RAISE EXCEPTION 'invalid_quantity' USING ERRCODE='23514'; END IF;
  SELECT * INTO p FROM products WHERE id=NEW.product_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'product_unavailable' USING ERRCODE='23514'; END IF;
  SELECT * INTO s FROM shops WHERE id=p.shop_id FOR SHARE;
- SELECT * INTO o FROM orders WHERE id=NEW.order_id;
+ SELECT * INTO order_row FROM orders WHERE id=NEW.order_id;
  IF p.stock<NEW.quantity OR NEW.quantity<p.minimum OR p.status!='approved' OR s.status!='approved' THEN RAISE EXCEPTION 'stock_or_availability_changed' USING ERRCODE='23514'; END IF;
- IF o.trade_request_id IS NOT NULL THEN
-  SELECT * INTO r FROM trade_requests WHERE id=o.trade_request_id FOR SHARE;
-  IF NOT FOUND OR r.status!='accepted' OR r.buyer_id!=o.user_id OR r.shop_id!=p.shop_id OR r.product_id!=p.id OR r.quantity!=NEW.quantity OR r.unit_price!=NEW.unit_price OR r.pin!=o.pin OR r.expires_at IS NULL OR r.expires_at::timestamptz<=CURRENT_TIMESTAMP OR p.sample!=0 OR p.category NOT IN ('Corrugated boxes','Packaging supplies','Disposable plates') THEN RAISE EXCEPTION 'invalid_trade_item' USING ERRCODE='23514'; END IF;
+ IF order_row.trade_request_id IS NOT NULL THEN
+  SELECT * INTO r FROM trade_requests WHERE id=order_row.trade_request_id FOR SHARE;
+  IF NOT FOUND OR r.status!='accepted' OR r.buyer_id!=order_row.user_id OR r.shop_id!=p.shop_id OR r.product_id!=p.id OR r.quantity!=NEW.quantity OR r.unit_price!=NEW.unit_price OR r.pin!=order_row.pin OR r.expires_at IS NULL OR r.expires_at::timestamptz<=CURRENT_TIMESTAMP OR p.sample!=0 OR p.category NOT IN ('Corrugated boxes','Packaging supplies','Disposable plates') THEN RAISE EXCEPTION 'invalid_trade_item' USING ERRCODE='23514'; END IF;
  ELSE
   IF NEW.quantity>(CASE WHEN p.category IN ('Corrugated boxes','Packaging supplies','Disposable plates') THEN 1000 ELSE 20 END) OR (CASE WHEN p.bulk_min3>0 AND NEW.quantity>=p.bulk_min3 THEN p.bulk_price3 WHEN p.bulk_min2>0 AND NEW.quantity>=p.bulk_min2 THEN p.bulk_price2 WHEN p.bulk_min>0 AND NEW.quantity>=p.bulk_min THEN p.bulk_price ELSE p.price END)!=NEW.unit_price THEN RAISE EXCEPTION 'stock_price_or_availability_changed' USING ERRCODE='23514'; END IF;
  END IF;

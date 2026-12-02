@@ -1,5 +1,5 @@
 import {readPlatform,validatePlatform,industries,assertProductEnabled,productEnabled} from './platform';
-import { ApiError, text, integer, pin, productInput, totals, assertTransition, fingerprint } from './domain';
+import { ApiError, text, integer, pin, productInput,assertCompleteListing, totals, assertTransition, fingerprint } from './domain';
 import type {DatabaseBinding} from './database';
 import { seedProducts } from './seed-products';
 import {featurePolicy} from './feature-policy';
@@ -204,6 +204,32 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   if(path[1]==='fulfilments'&&path[2]&&method==='PUT'){const f=await one('SELECT * FROM fulfilments WHERE id=?',path[2]);if(!f)throw new ApiError(404,'Fulfilment not found.');const status=text(body.status,'Status');assertTransition(f.status,status);const r=await db.batch([stmt('UPDATE fulfilments SET status=?,updated_at=? WHERE id=? AND status=?',status,now(),f.id,f.status),audit('admin.fulfilment.'+status,f.id)]);if(!r[0].meta.changes)throw new ApiError(409,'Order changed. Refresh.');return {ok:true}}
   if(route==='admin/dashboard'&&method==='GET')return {counts:{shops:(await one('SELECT COUNT(*) AS n FROM shops')).n,products:(await one('SELECT COUNT(*) AS n FROM products')).n,orders:(await one("SELECT COUNT(*) AS n FROM orders WHERE status!='draft'")).n,openTickets:(await one("SELECT COUNT(*) AS n FROM tickets WHERE status='open'")).n},shops:await all('SELECT s.*,a.email AS owner_email FROM shops s LEFT JOIN accounts a ON a.id=s.owner_id ORDER BY s.created_at DESC LIMIT 100'),products:await all('SELECT p.*,s.name AS shop_name FROM products p JOIN shops s ON s.id=p.shop_id ORDER BY p.created_at DESC LIMIT 200'),orders:await all("SELECT o.id,o.total,o.created_at,o.payment,GROUP_CONCAT(DISTINCT f.status) AS fulfilment_status FROM orders o JOIN fulfilments f ON f.order_id=o.id WHERE o.status!='draft' GROUP BY o.id ORDER BY o.created_at DESC LIMIT 100"),tickets:await all('SELECT t.*,a.name AS customer_name FROM tickets t JOIN accounts a ON a.id=t.user_id ORDER BY t.created_at DESC LIMIT 100'),coupons:await all('SELECT * FROM coupons ORDER BY code'),audit:await all('SELECT action,entity_id,created_at FROM audit_log ORDER BY id DESC LIMIT 50')};
   if(path[1]==='shops'&&path[2]&&method==='PUT'){const status=text(body.status,'Status');if(!['approved','rejected','suspended'].includes(status))throw new ApiError(400,'Invalid shop status.');if(!await one('SELECT id FROM shops WHERE id=?',path[2]))throw new ApiError(404,'Shop not found.');await db.batch([stmt('UPDATE shops SET status=?,notes=? WHERE id=?',status,typeof body.notes==='string'?body.notes.slice(0,500):'',path[2]),audit('shop.'+status,path[2])]);return {ok:true}}
+  if(route==='admin/products'&&method==='POST'){
+   const shopId=text(body.shopId,'Merchant'),s=await one("SELECT id FROM shops WHERE id=? AND status='approved' AND sample=0",shopId);
+   if(!s)throw new ApiError(400,'Choose an approved real merchant before creating a product.');
+   const p=productInput(body),id=uuid();assertProductEnabled(settings,p);assertCompleteListing(p);
+   await db.batch([stmt("INSERT INTO products(id,shop_id,name,category,description,size,price,mrp,stock,image,mode,specifications,variant_group,minimum,bulk_min,bulk_price,bulk_min2,bulk_price2,bulk_min3,bulk_price3,status,sample,created_at,version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',0,?,1)",id,s.id,p.name,p.category,p.description,p.size,p.price,p.mrp,p.stock,p.image,p.mode,p.specifications,p.variantGroup,p.minimum,p.bulkMin,p.bulkPrice,p.bulkMin2,p.bulkPrice2,p.bulkMin3,p.bulkPrice3,now()),audit('product.admin_created',id)]);return {id};
+  }
+  if(path[1]==='stock'&&path[2]&&method==='PUT'){
+   const stock=integer(body.stock,'Stock',0,100000),version=integer(body.version,'Product version',1,100000000);
+   const r=await db.batch([stmt('UPDATE products SET stock=?,version=version+1 WHERE id=? AND version=? AND sample=0',stock,path[2],version),audit('inventory.admin_updated',path[2])]);if(!r[0].meta.changes)throw new ApiError(409,'Stock changed or product is not editable. Refresh.');return {ok:true};
+  }
+  if(route==='admin/catalogue-summary'&&method==='GET'){
+   const groups=await all("SELECT p.category,p.mode,p.sample,p.status,s.status AS shop_status,COUNT(*) AS count,SUM(CASE WHEN p.stock<=5 THEN 1 ELSE 0 END) AS low_stock FROM products p JOIN shops s ON s.id=p.shop_id GROUP BY p.category,p.mode,p.sample,p.status,s.status");
+   const counts=settings.enabledCategories.map(category=>{const rows=groups.filter(g=>g.category===category&&settings.shoppingModes.includes(g.mode));const real=rows.filter(g=>!g.sample);return {category,products:real.reduce((n,g)=>n+Number(g.count),0),published:real.filter(g=>g.status==='approved'&&g.shop_status==='approved').reduce((n,g)=>n+Number(g.count),0),pending:real.filter(g=>g.status==='pending').reduce((n,g)=>n+Number(g.count),0),lowStock:real.filter(g=>g.status==='approved'&&g.shop_status==='approved').reduce((n,g)=>n+Number(g.low_stock),0),samples:rows.filter(g=>g.sample).reduce((n,g)=>n+Number(g.count),0)}});
+   return {settings,counts,merchantShops:await all("SELECT id,name,city FROM shops WHERE status='approved' AND sample=0 ORDER BY name,id LIMIT 200")};
+  }
+  if(route==='admin/catalogue'&&method==='GET'){
+   const page=integer(Number(url.searchParams.get('page')||1),'Page',1,10000),limit=40,scope=url.searchParams.get('scope')||'active',category=url.searchParams.get('category')||'All',q=(url.searchParams.get('q')||'').trim().slice(0,120);
+   if(!['active','all','inactive','samples'].includes(scope))throw new ApiError(400,'Invalid catalogue scope.');
+   let where=' WHERE 1=1';const args:any[]=[];const active="(p.category IN ("+settings.enabledCategories.map(()=>'?').join(',')+") AND p.mode IN ("+settings.shoppingModes.map(()=>'?').join(',')+"))";
+   if(scope==='active'||scope==='inactive'){where+=' AND '+(scope==='inactive'?'NOT ':'')+active;args.push(...settings.enabledCategories,...settings.shoppingModes)}
+   if(scope==='samples')where+=' AND p.sample=1';
+   if(category!=='All'){where+=' AND p.category=?';args.push(category)}
+   if(q){where+=" AND (p.name LIKE ? ESCAPE '\\' OR p.specifications LIKE ? ESCAPE '\\' OR p.size LIKE ? ESCAPE '\\')";const v='%'+q.replace(/[\\%_]/g,'\\$&')+'%';args.push(v,v,v)}
+   const from=' FROM products p JOIN shops s ON s.id=p.shop_id'+where;const count=Number((await one('SELECT COUNT(*) AS n'+from,...args)).n);
+   return {products:await all('SELECT p.*,s.name AS shop_name,s.status AS shop_status'+from+' ORDER BY p.created_at DESC,p.id LIMIT ? OFFSET ?',...args,limit,(page-1)*limit),page,pages:Math.max(1,Math.ceil(count/limit)),total:count};
+  }
   if(path[1]==='products'&&path[2]&&!path[3]&&method==='PUT'){const status=text(body.status,'Status');if(!['approved','rejected','archived'].includes(status))throw new ApiError(400,'Invalid product status.');const version=integer(body.version,'Product version',1,100000000),p=await one('SELECT p.*,s.status AS shop_status FROM products p JOIN shops s ON s.id=p.shop_id WHERE p.id=?',path[2]);if(!p)throw new ApiError(404,'Product not found.');if(status==='approved'&&p.shop_status!=='approved')throw new ApiError(409,'Approve the shop first.');const r=await db.batch([stmt('UPDATE products SET status=?,version=version+1 WHERE id=? AND version=?',status,p.id,version),audit('product.'+status,p.id)]);if(!r[0].meta.changes)throw new ApiError(409,'Product changed. Refresh.');return {ok:true}}
   if(path[1]==='tickets'&&path[2]&&method==='PUT'){await db.batch([stmt("UPDATE tickets SET reply=?,status='resolved' WHERE id=?",text(body.reply,'Reply',5,2000),path[2]),audit('ticket.resolved',path[2])]);return {ok:true}}
   if(path[1]==='products'&&path[2]&&path[3]==='edit'&&method==='PUT'){

@@ -109,3 +109,6 @@ Industry merchandising links are generated only from enabled categories; fashion
 
 ### Order operations release
 Apply `supabase/order-operations.sql` after advanced-trade.sql before deployment. Accepted unexpired trade quotations can convert once to an atomic COD or manually verified UPI order at negotiated price and freight, with stock reservation and database guards. Shipment tracking is manually entered by the seller. Returns/exchanges are private, versioned, per delivered line, with seller review and admin resolution. No automatic refund, courier pickup, replacement shipment, tax invoice or automatic restocking is implied. Existing order history is preserved.
+
+### Sector-aware administration
+Admin catalogue defaults to active categories, with server pagination, search, preserved inactive records and separate sample visibility. Exact active-category counts separate merchant listings from samples. Owners can create structured products for approved real merchants, upload product images, moderate and edit existing listings and adjust stock with optimistic version checks. New admin listings require category-specific specification fields; legacy listings are not invalidated. Existing orders remain accessible. Corrected PostgreSQL order-guard row/alias collision before production migration.

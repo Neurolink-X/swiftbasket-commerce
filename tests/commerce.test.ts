@@ -184,3 +184,14 @@ test('accepted RFQ converts once at negotiated price and freight; return workflo
  await call('admin/returns/'+ret.id,'PUT',{version:3,status:'resolved',note:'Resolution recorded; no automatic refund'});
  assert.equal((await call('returns','GET',{},buyer)).requests[0].status,'resolved');assert.equal(scalar('SELECT stock n FROM products'),800);
 });
+
+test('owner creates structured sector products for real approved merchants and manages stock',async()=>{
+ const shopId=await registerAndApprove();const initial=(await call('platform')).settings;await call('admin/platform','PUT',{...initial,mode:'single',industry:'packaging',enabledCategories:['Corrugated boxes'],shoppingModes:['shop']});
+ const input={...productBody,shopId,category:'Corrugated boxes',mode:'shop',name:'Shipping carton',specifications:{length:'30',width:'20',height:'15',ply:'5',material:'Kraft',pack:'10',dimensionBasis:'Internal dimensions'}};
+ await denied(()=>call('admin/products','POST',input,buyer),403);await denied(()=>call('admin/products','POST',{...input,specifications:{}},owner),400);
+ const p=await call('admin/products','POST',input,owner);await call('admin/products/'+p.id,'PUT',{status:'approved',version:1},owner);
+ await call('admin/stock/'+p.id,'PUT',{stock:50,version:2},owner);await denied(()=>call('admin/stock/'+p.id,'PUT',{stock:1,version:2},owner),409);
+ const overview=await call('admin/catalogue-summary');assert.equal(overview.counts[0].published,1);assert.equal(overview.counts[0].lowStock,0);assert.equal((await call('admin/catalogue?scope=active')).total,1);
+ await call('admin/platform','PUT',{...(await call('platform')).settings,industry:'fashion',enabledCategories:['Fashion']});
+ assert.equal((await call('admin/catalogue?scope=active')).total,0);assert.equal((await call('admin/catalogue?scope=inactive')).total,1);assert.equal((await call('admin/catalogue?scope=all')).products[0].stock,50);
+});
