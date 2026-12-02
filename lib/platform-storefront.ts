@@ -31,7 +31,7 @@ export function platformStorefront(settings:PlatformSettings){
  let html=STORE_HTML.replace(/<title>.*?<\/title>/,`<title>${brand} — ${headline}</title>`)
  .replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${tagline}">`)
  .replace(/<meta name="theme-color" content="[^"]*">/,`<meta name="theme-color" content="${theme}">`)
- .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single&&sectors.length===1?sectors[0]:settings.mode==='selected'?'selected':'multi'}" data-config-version="${settings.version}" data-theme-color="${theme}" data-motion="${settings.promotions?.motion===false?"off":"on"}" data-layout="${experience.layout}" data-catalogue-title="${esc(experience.catalogue)}">`)
+ .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single&&sectors.length===1?sectors[0]:settings.mode==='selected'?'selected':'multi'}" data-config-version="${settings.version}" data-theme-color="${theme}" data-theme-style="${settings.theme?.style||'auto'}" data-motion="${settings.promotions?.motion===false?"off":"on"}" data-layout="${experience.layout}" data-catalogue-title="${esc(experience.catalogue)}">`)
  .replace(/<div class="announcement">[\s\S]*?<\/div>/,`<div class="announcement">${brand} <span>Availability and delivery confirmed at checkout</span></div>`)
  .replace(/<div class="banner-tiles"[\s\S]*?<\/div>/,()=>hero.replaceAll('href="/category/','href="/shop/category/'))
  .replace(/<section class="benefit-strip">[\s\S]*?<\/section>/,'<section class="platform-intro"><strong>Shop with clarity</strong><p>Current stock · Server-checked totals · Available payment methods at checkout</p></section>')
@@ -61,7 +61,7 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('Cash on delivery for merchant products. Sample products are demo-only.','Sample products are demo-only. Payment options are confirmed at checkout.')
  .replace('</head>','<link rel="icon" href="/brand-icon.svg"></head>')
  .replace('Fresh essentials.<br>More possibilities.',headline)
- .replace('<div class="banner-actions">','<div class="hero-promise"><span>Explore current collections</span><span>Shop at your pace</span></div><div class="banner-actions">')
+
  .replace('Explore groceries, fashion, electronics and beauty in one basket.',tagline)
  .replace('Search for milk, headphones, and everything in between',single?'Search '+brand:'Search products across departments')
  .replace('What’s on your list?',single?'Explore our collections':'Shop by department')

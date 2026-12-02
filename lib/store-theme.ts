@@ -1,8 +1,10 @@
 /** Weekly rotation is derived from India-local Monday, never a background write or new deployment. */
 export const palettes=[{name:'Emerald',color:'#18664b'},{name:'Sapphire',color:'#244eb0'},{name:'Sunset',color:'#b54708'},{name:'Plum',color:'#75409b'},{name:'Rose',color:'#a62d57'},{name:'Ocean',color:'#086b83'},{name:'Graphite',color:'#374151'},{name:'Marigold',color:'#93610b'}] as const;
-export type ThemeSettings={mode:'manual'|'weekly';colors:string[]};
+export const themeStyles=['auto','minimal','editorial','market','showcase','trade'] as const;
+export type ThemeStyle=typeof themeStyles[number];
+export type ThemeSettings={mode:'manual'|'weekly';colors:string[];style?:ThemeStyle};
 export const hexColor=(v:unknown):v is string=>typeof v==='string'&&/^#[0-9a-fA-F]{6}$/.test(v);
-export const defaultTheme:ThemeSettings={mode:'manual',colors:palettes.map(p=>p.color)};
+export const defaultTheme:ThemeSettings={mode:'manual',colors:palettes.map(p=>p.color),style:'auto'};
 export function currentTheme(s:{accent:string;theme?:ThemeSettings},at=Date.now()){
  const colors=s.theme?.colors||[],weekly=s.theme?.mode==='weekly'&&colors.length>=2;
  const week=Math.floor((at+19800000-4*86400000)/(7*86400000));
