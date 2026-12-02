@@ -1,6 +1,7 @@
 import {STORE_HTML} from './storefront';
 import {activeSectors,industries,type PlatformSettings} from './platform';
 import {experienceFor} from './industry-experience';
+import {merchandising} from './sector-merchandising';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
 const icons:Record<string,string>={'Fashion':'👕','Groceries':'🥑','Dairy & breakfast':'🥛','Snacks & drinks':'🍿','Electronics':'🎧','Mobiles & accessories':'📱','Appliances':'☕','Beauty':'🧴','Home & living':'🏡','Corrugated boxes':'📦','Packaging supplies':'🧰','Disposable plates':'🍽️','Gifts':'🎁','Personalised gifts':'💌','Flowers & occasions':'💐','Jewellery':'💎','Watches & accessories':'⌚','Footwear':'👟','Bags & accessories':'👜','Travel & more':'🎒','Sports & fitness':'🏸','Books & toys':'📚','Stationery & craft':'✏️','Pet supplies':'🐾'};
 /** Darken a custom colour until white labels meet WCAG AA contrast. */
@@ -18,6 +19,8 @@ export function platformStorefront(settings:PlatformSettings){
  const tiles=settings.enabledCategories.slice(0,4).map(c=>'<span>'+esc(icons[c]||'🛍️')+'</span>').join('');
  const collections=featured.map(c=>`<section class="department"><div class="section-head"><div><div class="eyebrow">EXPLORE THE COLLECTION</div><h2>${esc(c)}</h2><p>Browse current products and availability.</p></div><button class="text-button" data-category="${esc(c)}">Browse →</button></div><div class="collection-products" data-collection-products="${esc(c)}"><p>Discover the collection below.</p></div></section>`).join('');
  const guides=`<section class="industry-guide" aria-label="${esc(experience.guideTitle)}"><h2>${esc(experience.guideTitle)}</h2><div class="industry-guide-grid">${experience.guides.map(([title,body])=>`<article><strong>${esc(title)}</strong><p>${esc(body)}</p></article>`).join('')}</div></section>`;
+ const links=merchandising(settings).map(t=>`<button class="merch-tile" data-category="${esc(t.category)}"${t.keyword?' data-keyword="'+esc(t.keyword)+'"':''}><span aria-hidden="true">${esc(icons[t.category]||'🛍️')}</span><strong>${esc(t.title)}</strong><small>${esc(t.description)}</small></button>`).join('');
+ const merch=`<section class="merchandising"><div class="section-head"><div><span class="eyebrow">FIND YOUR COLLECTION</span><h2>${single?'Explore by product type':'Shop departments'}</h2></div></div><div class="merch-grid">${links}</div></section>`;
  const rail=settings.enabledCategories.map(c=>`<button data-category="${esc(c)}"><span aria-hidden="true">${esc(icons[c]||'🛍️')}</span>${esc(c)}</button>`).join('');
  const hideMode=(html:string,m:string)=>html.replace(new RegExp('(<button[^>]*data-mode="'+m+'"[^>]*)(>)','g'),'$1 hidden$2');
  let html=STORE_HTML.replace(/<title>.*?<\/title>/,`<title>${brand} — ${headline}</title>`)
@@ -39,6 +42,10 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('Your next favourite is here.',esc(experience.catalogue))
  .replace('id="category-rail" aria-label="Shop departments"></nav>',`id="category-rail" aria-label="Shop departments">${rail}</nav>`)
  .replace('Shopkeeper portal','Seller centre')
+ .replace('<a href="https://github.com/Neurolink-X/swiftbasket-commerce" target="_blank" rel="noopener">GitHub</a>','')
+ .replace('placeholder="Demo Customer"','placeholder="Full name"')
+ .replace('placeholder="Sample address"','placeholder="House, street, locality and city"')
+ .replace('placeholder="WELCOME50"','placeholder="Enter a valid coupon"')
  .replace('Cash on delivery for merchant products. Sample products are demo-only.','Sample products are demo-only. Payment options are confirmed at checkout.')
  .replace('</head>','<link rel="icon" href="/brand-icon.svg"></head>')
  .replace('Fresh essentials.<br>More possibilities.',headline)
@@ -46,7 +53,7 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('Search for milk, headphones, and everything in between',single?'Search '+brand:'Search products across departments')
  .replace('What’s on your list?',single?'Explore our collections':'Shop by department')
  .replace('THE GOOD STUFF, ALL TOGETHER',single?'OUR COLLECTIONS':'THE GOOD STUFF, ALL TOGETHER')
- .replace(/<section class="hero">[\s\S]*?<\/section>/,'')
+ .replace(/<section class="hero">[\s\S]*?<\/section>/,merch+'<section id="launch-offers" class="launch-offers" hidden aria-label="Current offers"></section>')
  .replace(/<section class="promos">[\s\S]*?<\/section>/,'')
  .replace(/<section class="collection-sections"[\s\S]*?<section id="shelves">/,`<section class="collection-sections" aria-label="Shop by department">${collections}</section><section id="shelves">`)
  .replace(/<section class="closing-banner">[\s\S]*?<\/section>/,`<section class="closing-banner"><span>DISCOVER ${brand}</span><h2>${headline}</h2><p>${tagline}</p><div class="closing-mark">${esc(settings.brandName.charAt(0))}.</div></section>`)

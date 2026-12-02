@@ -103,3 +103,6 @@ Choose the default multipurpose store, an industry preset, or selected sectors (
 
 ### Advanced trade release
 Run `supabase/advanced-trade.sql` after product-specifications.sql before production deployment. It adds three optional volume slabs (strictly decreasing prices), private versioned RFQ requests, seller quotations with expiry, buyer counteroffers/acceptance and business billing profiles. Accepted RFQs are commercial records only, not stock reservations or payable orders; negotiated checkout conversion, tax invoices, and GSTIN authority verification remain pending. No live database mutation or production deployment is performed by these code changes. SQLite and Postgres tests cover the new pricing and authorization paths.
+
+### Sector launch audit
+Industry merchandising links are generated only from enabled categories; fashion, jewellery and packaging get specialised collection navigation, product filters, admin SKU editing and a genuine active-coupon display. The storefront no longer presents seller-entered MRP as a strike-through saving. Active coupon terms are taken from the same records used at checkout. Preview offers are empty. Health checks verify release schema readiness. Production still requires a separate configured SwiftBasket database, migrations, auth/storage and authenticated browser testing.

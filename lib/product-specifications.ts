@@ -2,8 +2,8 @@
 export type SpecField={key:string;label:string;example:string};
 const field=(key:string,label:string,example:string):SpecField=>({key,label,example});
 const box=[field('length','Length (cm)','30'),field('width','Width (cm)','20'),field('height','Height (cm)','15'),field('ply','Ply','5'),field('material','Material','Kraft board'),field('pack','Pieces per pack','10')];
-const clothing=[field('size','Size','M'),field('colour','Colour','Navy'),field('material','Fabric','Cotton'),field('fit','Fit','Regular')];
-const jewellery=[field('metal','Metal','Gold'),field('purity','Purity','22K'),field('weight','Weight (g)','2.5'),field('size','Size','12'),field('certificate','Seller certificate reference','Optional reference')];
+const clothing=[field('audience','Department / audience','Men, Women, Kids, Unisex'),field('type','Garment / shoe type','Shirt'),field('size','Size','M'),field('colour','Colour','Navy'),field('material','Fabric','Cotton'),field('fit','Fit','Regular')];
+const jewellery=[field('type','Jewellery type','Ring'),field('metal','Metal','Gold'),field('purity','Purity','22K'),field('weight','Weight (g)','2.5'),field('size','Size','12'),field('certificate','Seller certificate reference','Optional reference')];
 const gifts=[field('occasion','Occasion','Birthday'),field('recipient','Recipient','Friend'),field('contents','Contents','Mug and card'),field('customisation','Available customisation','Contact seller for options')];
 const electronics=[field('brand','Brand','Manufacturer'),field('model','Model','Model number'),field('compatibility','Compatibility','USB-C'),field('warranty','Warranty','Seller warranty details')];
 const grocery=[field('weight','Net quantity','500 g'),field('ingredients','Ingredients','Listed on pack'),field('storage','Storage','Store cool and dry')];

@@ -145,3 +145,20 @@ test('three wholesale slabs and private negotiated quotations',async()=>{
  await call('rfqs/'+r.id,'PUT',{version:4,action:'accept'},buyer);assert.equal((await call('rfqs','GET',{},buyer)).requests[0].status,'accepted');assert.equal(scalar('SELECT stock n FROM products'),300);
  await call('business-profile','PUT',{name:'Example Pvt Ltd',gstin:'',billingAddress:'123 Example Road',pin:'201301'},buyer);assert.equal((await call('business-profile','GET',{},buyer)).profile.name,'Example Pvt Ltd');assert.equal((await call('business-profile','GET',{},other)).profile,null);
 });
+
+test('storefront advertises only active real coupons and admin can edit merchant SKUs',async()=>{
+ await registerAndApprove();const initial=(await call('platform')).settings;
+ await call('admin/platform','PUT',{...initial,mode:'single',industry:'fashion',enabledCategories:['Fashion'],shoppingModes:['shop']});
+ const input={category:'Fashion',mode:'shop',name:'Cotton shirt',description:'A cotton shirt with regular fit',size:'M',stock:20,price:2000,mrp:2500,specifications:{size:'M',colour:'Navy',audience:'Men'}};
+ const id=await product(seller,input);
+ await denied(()=>call('admin/products/'+id+'/edit','PUT',{...input,version:2},buyer),403);
+ const item=(await call('products/'+id)).product;
+ await call('admin/products/'+id+'/edit','PUT',{...item,...input,price:1800,version:item.version},owner);
+ assert.equal((await call('products')).total,0);
+ await call('admin/products/'+id,'PUT',{status:'approved',version:item.version+1});
+ assert.equal((await call('products?category=Fashion&spec_size=M')).total,1);
+ assert.equal((await call('products?category=Fashion&spec_size=XL')).total,0);
+ await call('admin/coupons','POST',{code:'LAUNCH10',amount:1000,minimum:1000,active:true});await call('admin/coupons','POST',{code:'HIDDEN',amount:500,minimum:0,active:false});
+ assert.equal((await call('offers','GET',{},null)).offers[0].code,'LAUNCH10');assert.equal((await call('offers','GET',{},null)).offers.length,1);
+ await cart(id,1);const q=await call('checkout/quote','POST',{coupon:'LAUNCH10'},buyer);assert.equal(q.discount,1000);
+});
