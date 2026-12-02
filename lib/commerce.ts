@@ -13,6 +13,7 @@ import {procurement} from './procurement';
 import {boundedJson} from './request-safety';
 import {metalQuote} from './metal-pricing';
 import {paymentInstructions,paymentMethod,paymentReference} from './payments';
+import {accountRecords} from './account-records';
 type Identity={userId:string;email:string;displayName:string}|null;
 type Runtime={db:DatabaseBinding;identity:Identity;ownerEmail?:string;manualUpiEnabled?:boolean};
 const now=()=>new Date().toISOString(),uuid=()=>crypto.randomUUID();
@@ -38,6 +39,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
  if(path[1]==='procurement'&&(path[0]==='seller'||path[0]==='admin')){const shopId=path[0]==='admin'?(mustAdmin(),text(url.searchParams.get('shopId'),'Merchant')):(await shop()).id;return procurement(db,shopId,user(),request,path.slice(2),body)}
  if(path[1]==='delivery-slots'&&(path[0]==='seller'||path[0]==='admin')){const shopId=path[0]==='admin'?(mustAdmin(),text(url.searchParams.get('shopId'),'Merchant')):(await shop()).id;return manageSlots(db,shopId,user(),request,path.slice(2),body)}
  if(path[1]==='warehouses'&&(path[0]==='seller'||path[0]==='admin')){const shopId=path[0]==='admin'?(mustAdmin(),text(url.searchParams.get('shopId'),'Merchant')):(await shop()).id;return warehouseOperations(db,shopId,user(),request,path.slice(2),body)}
+ if(method==='GET'&&(route==='account/notifications'||route==='account/export'))return accountRecords(db,user(),route,url);
  const settings=await readPlatform(db);
  const cartSnapshot=()=>all('SELECT c.quantity,p.*,s.name AS shop_name,s.status AS shop_status,s.pin AS shop_pin FROM carts c JOIN products p ON p.id=c.product_id JOIN shops s ON s.id=p.shop_id WHERE c.user_id=? ORDER BY p.id',user());
  if(route==='vendors'&&method==='GET')return vendorDirectory(db,settings,url);
