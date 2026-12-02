@@ -5,13 +5,14 @@ import {verifiedIdentity} from '../../../lib/supabase-server';
 import {limitAccount} from '../../../lib/rate-limit';
 import {publicRead} from '../../../lib/request-safety';
 import {postgresDatabase} from '../../../lib/postgres';
-import {liveSeoContext,databaseCircuitOpen,isDatabaseUnavailable,noteDatabaseFailure} from '../../../lib/seo-runtime';
+import {liveSeoContext,boundedPublicRead,databaseCircuitOpen,isDatabaseUnavailable,noteDatabaseFailure} from '../../../lib/seo-runtime';
+import {homeSeo} from '../../../lib/seo';
 export const dynamic='force-dynamic';export const runtime='nodejs';
 async function handler(request:Request,context:{params:Promise<{path:string[]}>}){
  const requestId=crypto.randomUUID();
  try{
   const path=(await context.params).path;const url=process.env.DATABASE_URL;if(!url){const preview=request.method==='GET'?previewCatalogue(request,path):null;if(preview)return Response.json(preview,{headers:{'cache-control':'no-store'}});throw new ApiError(503,'Database setup is pending. Configure the isolated SwiftBasket Supabase connection.');}
-  if(request.method==='GET'&&path.join('/')==='availability'){try{await liveSeoContext();return Response.json({available:true},{headers:{'cache-control':'no-store'}})}catch{throw new ApiError(503,'Live database temporarily unavailable.');}}
+  if(request.method==='GET'&&path.join('/')==='availability'){try{const ctx=await liveSeoContext();await boundedPublicRead(()=>homeSeo(ctx,''));return Response.json({available:true},{headers:{'cache-control':'no-store'}})}catch{throw new ApiError(503,'Live database temporarily unavailable.');}}
   if(databaseCircuitOpen())throw new ApiError(503,'Live database temporarily unavailable. Please retry shortly.');
   const db=postgresDatabase(url),identity=publicRead(request.method,path)?null:await verifiedIdentity();if(identity&&!['GET','HEAD'].includes(request.method)&&request.headers.get('origin')===new URL(request.url).origin)await limitAccount(db,identity.userId,path[0]==='checkout'||path[0]==='rfqs'&&path[2]==='order'?'checkout':'write');
   const data=await handleCommerce(request,path,{db,identity,ownerEmail:process.env.COMMERCE_OWNER_EMAIL,manualUpiEnabled:!!process.env.COMMERCE_OWNER_EMAIL,sellerOnboardingRequired:true,sellerKycKey:process.env.SELLER_KYC_ENCRYPTION_KEY});
