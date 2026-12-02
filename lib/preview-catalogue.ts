@@ -8,6 +8,7 @@ export function previewCatalogue(request:Request,path:string[]){
  if(path.join('/')==='catalogue/schema'){const category=url.searchParams.get('category');if(category&&!defaultPlatform.enabledCategories.includes(category))return null;return {version:defaultPlatform.version,categories:catalogueSchema(category?[category]:defaultPlatform.enabledCategories,defaultPlatform.shoppingModes),setupPending:true};}
  if(path.join('/')==='boxes/suppliers')return {items:[],page:1,hasMore:false,setupPending:true};
  if(path.join('/')==='vendors')return {items:[],page:1,hasMore:false,setupPending:true};
+ if(path.join('/')==='frequently-bought')return {items:[],setupPending:true};
  if(path.join('/')==='product-clips')return {items:[],setupPending:true};
  if(path.join('/')==='recommendations'){if(url.searchParams.get('sample')!=='true')return {items:[],setupPending:true};const category=url.searchParams.get('category'),exclude=new Set((url.searchParams.get('exclude')||'').split(','));return {items:products.filter(p=>productEnabled(defaultPlatform,p)&&p.category===category&&!exclude.has(p.id)).slice(0,6),setupPending:true}}
  if(path.join('/')==='offers')return {offers:[],setupPending:true};
