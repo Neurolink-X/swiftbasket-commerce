@@ -2,7 +2,7 @@
 let navigationSequence=0,navigationController,routeRead;window.routeCatalogue=params=>{if(routeRead?.key===params.toString()){const work=routeRead.work;routeRead=null;return work}return null};
 window.navigateStore=async function(url,{pop=false}={}){
  const target=new URL(url,location.origin);if(target.origin!==location.origin)return location.assign(url);
- const seq=++navigationSequence;navigationController?.abort();navigationController=new AbortController();
+ const seq=++navigationSequence;navigationController?.abort();navigationController=new AbortController();catalogueController?.abort();requestId++;
  document.body.classList.add('store-navigating');$('#result-count').textContent='Opening collection…';$('#products').setAttribute('aria-busy','true');
  const match=target.pathname.match(/^\/shop\/(category|sector|mode)\/([a-z0-9-]+)$/),kind=match?.[1],slug=match?.[2],nextCategory=kind==='category'?cats.find(([name])=>categorySlug(name)===slug)?.[0]:'All',nextMode=kind==='mode'&&['quick','shop'].includes(slug)?slug:'all';
  document.querySelectorAll('#category-rail button[data-category]').forEach(b=>{const on=b.dataset.category===nextCategory;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))});document.querySelectorAll('[data-mode]').forEach(b=>{const on=b.dataset.mode===nextMode;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))});
