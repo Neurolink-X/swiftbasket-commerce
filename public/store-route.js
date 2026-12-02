@@ -24,7 +24,7 @@ window.navigateStore=async function(url,{pop=false}={}){
   for(const f of catalogueSchema[category]?.facets||[]){const v=q.get('spec_'+f.key)||(['genre','ply'].includes(f.key)?q.get(f.key):null);if(v&&v.length<=150&&(!f.fixed||f.options.includes(v)))selectedSpecs[f.key]=v}
   catalog=[];total=0;pages=0;$('#products').replaceChildren();$('#empty').hidden=true;$('#pagination')?.remove();
   const now=$('#shop-now');if(now)now.onclick=()=>$('#shelves').scrollIntoView({behavior:'smooth'});
-  renderDiscovery();updateCartReminder();window.scrollTo(0,0);await load();
+  renderDiscovery();updateCartReminder();document.dispatchEvent(new Event('swiftbasket:route-changed'));window.scrollTo(0,0);await load();
   if(seq!==navigationSequence)return;
   if(!shopScope.shopKind){void loadCollections();void loadOffers();void loadClips();void loadVendors();void loadRecentlyViewed();void loadRecommendations('#recommended-section','',[],8)}
  }catch(e){if(e.name!=='AbortError'&&seq===navigationSequence)location.assign(target.href)}
