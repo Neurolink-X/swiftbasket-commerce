@@ -50,17 +50,19 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
  if(postal){where+=" AND (p.mode!='quick' OR s.pin=?)";args.push(pin(postal))}else where+=" AND p.mode!='quick'";
  const viewed=(url.searchParams.get('viewed')||'').split(',').filter(id=>/^[A-Za-z0-9_-]{1,100}$/.test(id)).slice(0,12);if(url.searchParams.has('viewed')){if(!viewed.length)return {items:[]};where+=' AND p.id IN ('+viewed.map(()=>'?').join(',')+')';args.push(...viewed)}
  if(exclude.length){where+=' AND p.id NOT IN ('+exclude.map(()=>'?').join(',')+')';args.push(...exclude)}
- return {items:await all("SELECT p.id,p.name,p.category,p.size,p.price,p.stock,p.minimum,p.image,p.mode FROM products p JOIN shops s ON s.id=p.shop_id WHERE "+where+" ORDER BY p.created_at DESC,p.id LIMIT ?",...args,limit)};
+ const preferred=[...new Set((url.searchParams.get('preferred')||'').split('|').filter(c=>settings.enabledCategories.includes(c)))].slice(0,5);const rank=preferred.length?'CASE p.category '+preferred.map((_,i)=>'WHEN ? THEN '+i).join(' ')+' ELSE '+preferred.length+' END,':'';
+ return {items:await all("SELECT p.id,p.name,p.category,p.size,p.price,p.stock,p.minimum,p.image,p.mode FROM products p JOIN shops s ON s.id=p.shop_id WHERE "+where+" ORDER BY "+rank+"p.created_at DESC,p.id LIMIT ?",...args,...preferred,limit)};
  }
  if(route==='products'&&method==='GET'){
   const query=(url.searchParams.get('q')||'').trim().slice(0,100),category=url.searchParams.get('category')||'',mode=url.searchParams.get('mode')||'';
   const page=integer(Number(url.searchParams.get('page')||1),'Page',1,1000),limit=integer(Number(url.searchParams.get('limit')||24),'Limit',1,24);
   let where="p.status='approved' AND s.status='approved' AND p.category IN ("+settings.enabledCategories.map(()=>'?').join(',')+") AND p.mode IN ("+settings.shoppingModes.map(()=>'?').join(',')+")",args:any[]=[...settings.enabledCategories,...settings.shoppingModes];
+  const barcode=url.searchParams.get('barcode');if(barcode!==null){if(!/^SB-[A-Z0-9-]{1,60}$/i.test(barcode))throw new ApiError(400,'Enter a SwiftBasket internal SKU starting SB-.');where+=' AND LOWER(p.id)=?';args.push(barcode.slice(3).toLowerCase())}
   if(query){where+=' AND (p.name LIKE ? ESCAPE \'\\\' OR p.category LIKE ? ESCAPE \'\\\' OR p.size LIKE ? ESCAPE \'\\\' OR p.description LIKE ? ESCAPE \'\\\' OR p.specifications LIKE ? ESCAPE \'\\\')';const like='%'+query.replace(/[\\%_]/g,'\\$&')+'%';args.push(like,like,like,like,like)}
   if(category&&category!=='All'){where+=' AND p.category=?';args.push(category)}if(['quick','shop'].includes(mode)){where+=' AND p.mode=?';args.push(mode)}
   const postal=url.searchParams.get('pin'),minPrice=url.searchParams.get('minPrice'),maxPrice=url.searchParams.get('maxPrice');
   if(postal){pin(postal);where+=" AND (p.mode!='quick' OR s.pin=?)";args.push(postal)}
-  if(url.searchParams.get('inStock')==='true')where+=' AND p.stock>0';
+  if(url.searchParams.get('inStock')==='true')where+=' AND p.stock>=p.minimum';
   if(minPrice){where+=' AND p.price>=?';args.push(integer(Number(minPrice),'Minimum price',0,100000000))}
   if(maxPrice){where+=' AND p.price<=?';args.push(integer(Number(maxPrice),'Maximum price',0,100000000))}
   if(minPrice&&maxPrice&&Number(minPrice)>Number(maxPrice))throw new ApiError(400,'Minimum price must not exceed maximum price.');

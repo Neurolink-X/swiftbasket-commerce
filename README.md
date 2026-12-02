@@ -145,3 +145,5 @@ Owner-configured manual brand colour or deterministic weekly rotation using 2–
 
 ### Campaign and recent browsing
 Owner-configured collection banners activate/expire on inclusive IST dates and are hidden when their category is disabled. Swipeable carousel uses native scrolling; no timer, fake discounts or external links. Recent views retain up to eight product IDs locally for 30 days, with clear-history action and current server-approved stock/PIN filtering; no sample items or remote browsing profiles. No live coupon claim or delivery promise is manufactured.
+
+Shopping discovery: browser voice search, internal Code 39 SKU lookup (manual/keyboard/native camera where supported), same-category comparison of up to three products, local viewing category ranking and a dismissible signed-in in-app saved-cart reminder after 30 minutes. No remote reminders or GS1 lookup. Browser compatibility and CI verification required.
