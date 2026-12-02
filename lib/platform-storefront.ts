@@ -2,7 +2,7 @@ import {STORE_HTML} from './storefront';
 import {activeSectors,industries,type PlatformSettings} from './platform';
 import {experienceFor} from './industry-experience';
 import {merchandising} from './sector-merchandising';
-import {homeHero,departmentVisual,shoppingActivities,campaignShelf} from './home-merchandising';
+import {homeHero,departmentVisual,shoppingActivities,campaignShelf,promotionWidgets} from './home-merchandising';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
 const icons:Record<string,string>={'Fashion':'👕','Groceries':'🥑','Dairy & breakfast':'🥛','Snacks & drinks':'🍿','Electronics':'🎧','Mobiles & accessories':'📱','Appliances':'☕','Beauty':'🧴','Home & living':'🏡','Corrugated boxes':'📦','Packaging supplies':'🧰','Disposable plates':'🍽️','Gifts':'🎁','Personalised gifts':'💌','Flowers & occasions':'💐','Jewellery':'💎','Watches & accessories':'⌚','Footwear':'👟','Bags & accessories':'👜','Travel & more':'🎒','Sports & fitness':'🏸','Books & toys':'📚','Stationery & craft':'✏️','Pet supplies':'🐾'};
 import {currentTheme,themeCss} from './store-theme';
@@ -23,7 +23,7 @@ export function platformStorefront(settings:PlatformSettings){
  let html=STORE_HTML.replace(/<title>.*?<\/title>/,`<title>${brand} — ${headline}</title>`)
  .replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${tagline}">`)
  .replace(/<meta name="theme-color" content="[^"]*">/,`<meta name="theme-color" content="${theme}">`)
- .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single&&sectors.length===1?sectors[0]:settings.mode==='selected'?'selected':'multi'}" data-config-version="${settings.version}" data-theme-color="${theme}" data-layout="${experience.layout}" data-catalogue-title="${esc(experience.catalogue)}">`)
+ .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single&&sectors.length===1?sectors[0]:settings.mode==='selected'?'selected':'multi'}" data-config-version="${settings.version}" data-theme-color="${theme}" data-motion="${settings.promotions?.motion===false?"off":"on"}" data-layout="${experience.layout}" data-catalogue-title="${esc(experience.catalogue)}">`)
  .replace(/<div class="announcement">[\s\S]*?<\/div>/,`<div class="announcement">${brand} <span>Availability and delivery confirmed at checkout</span></div>`)
  .replace(/<div class="banner-tiles"[\s\S]*?<\/div>/,()=>hero)
  .replace(/<section class="benefit-strip">[\s\S]*?<\/section>/,'<section class="platform-intro"><strong>Shop with clarity</strong><p>Current stock · Server-checked totals · Available payment methods at checkout</p></section>')
@@ -53,7 +53,7 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('Search for milk, headphones, and everything in between',single?'Search '+brand:'Search products across departments')
  .replace('What’s on your list?',single?'Explore our collections':'Shop by department')
  .replace('THE GOOD STUFF, ALL TOGETHER',single?'OUR COLLECTIONS':'THE GOOD STUFF, ALL TOGETHER')
- .replace(/<section class="hero">[\s\S]*?<\/section>/,campaignShelf(settings)+'<section id="cart-reminder" class="cart-reminder" hidden aria-label="Saved basket"></section><section id="recently-viewed" class="recently-viewed department" hidden><div class="section-head"><div><h2>Still looking for these?</h2><p>Recently viewed on this device</p></div><button class="text-button" data-clear-recent>Clear history</button></div><div class="collection-products"></div></section>'+merch+'<section id="vendor-discovery" class="department" hidden><div class="section-head"><div><h2>Shop by seller</h2><p>Approved merchants in your active store.</p></div><button class="filter" id="vendor-next" hidden>More sellers</button></div><div class="vendor-grid"></div></section><section id="product-clips" class="department" hidden><div class="section-head"><div><h2>Watch & shop</h2><p>Product demonstrations from the store. Tap to play.</p></div></div><div class="clip-grid"></div></section>'+shoppingActivities(settings)+'<section id="launch-offers" class="launch-offers" hidden aria-label="Current offers"></section>')
+ .replace(/<section class="hero">[\s\S]*?<\/section>/,campaignShelf(settings)+promotionWidgets(settings)+'<section id="cart-reminder" class="cart-reminder" hidden aria-label="Saved basket"></section><section id="recently-viewed" class="recently-viewed department" hidden><div class="section-head"><div><h2>Still looking for these?</h2><p>Recently viewed on this device</p></div><button class="text-button" data-clear-recent>Clear history</button></div><div class="collection-products"></div></section>'+merch+'<section id="vendor-discovery" class="department" hidden><div class="section-head"><div><h2>Shop by seller</h2><p>Approved merchants in your active store.</p></div><button class="filter" id="vendor-next" hidden>More sellers</button></div><div class="vendor-grid"></div></section><section id="product-clips" class="department" hidden><div class="section-head"><div><h2>Watch & shop</h2><p>Product demonstrations from the store. Tap to play.</p></div></div><div class="clip-grid"></div></section>'+shoppingActivities(settings))
  .replace(/<section class="promos">[\s\S]*?<\/section>/,'')
  .replace(/<section class="collection-sections"[\s\S]*?<section id="shelves">/,`<section class="collection-sections" aria-label="Shop by department">${collections}</section><section id="shelves">`)
  .replace(/<section class="closing-banner">[\s\S]*?<\/section>/,`<section class="closing-banner"><span>DISCOVER ${brand}</span><h2>${headline}</h2><p>${tagline}</p><div class="closing-mark">${esc(settings.brandName.charAt(0))}.</div></section>`)
@@ -72,5 +72,5 @@ export function platformStorefront(settings:PlatformSettings){
  if(!quick)html=hideMode(html,'quick');
  if(!shop)html=hideMode(html,'shop');
  if(!(quick&&shop))html=html.replace('<nav class="mode-nav"','<nav class="mode-nav" hidden');
- return html.replace('<script src="/store.js">','<script defer src="/store.js">').replace('width=device-width,initial-scale=1','width=device-width,initial-scale=1,viewport-fit=cover');
+ return html.replace('<script src="/store.js">','<script defer src="/store.js"></script><script defer src="/store-motion.js">').replace('width=device-width,initial-scale=1','width=device-width,initial-scale=1,viewport-fit=cover');
 }
