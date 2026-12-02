@@ -2,7 +2,7 @@
 let navigationSequence=0,navigationController,routeRead,renderedRoute=location.pathname+location.search;window.routeCatalogue=params=>{if(routeRead?.key===params.toString()){const work=routeRead.work;routeRead=null;return work}return null};
 window.navigateStore=async function(url,{pop=false}={}){
  const target=new URL(url,location.origin);if(target.origin!==location.origin)return location.assign(url);
- const destination=target.pathname+target.search;if(!pop&&destination===renderedRoute&&!document.body.classList.contains('store-navigating'))return;
+ const destination=target.pathname+target.search;if(!pop&&destination===renderedRoute&&!document.body.classList.contains('store-navigating')){window.sbHideNavigation?.();return}
  if(!pop){const next={storeRoute:true,pendingRoute:true};if(history.state?.pendingRoute)history.replaceState(next,'',destination+target.hash);else history.pushState(next,'',destination+target.hash)}
  const seq=++navigationSequence;navigationController?.abort();navigationController=new AbortController();catalogueController?.abort();requestId++;
  document.body.classList.add('store-navigating');window.sbShowNavigation?.(target.pathname==='/'?'Opening home…':'Opening collection…');clearTimeout(searchTimer);$('#result-count').textContent='Opening collection…';showCatalogueLoading();

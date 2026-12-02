@@ -1,8 +1,8 @@
 'use strict';
 // Render only authoritative cart snapshots. No optimistic price or stock claims.
 let cartReady=false,cartError='',cartReading=false;
-function openCart(){renderCart();openDialog('#cart-dialog');if(sessionReady&&user&&!cartReady&&!cartReading)void refreshCart()}
-async function refreshCart(){if(!user||cartReading||busy)return;cartReading=true;cartError='';cartReady=false;renderCart();try{const result=await api('cart');cartItems=result.items;cartReady=true;updateCartReminder();render()}catch(e){cartError=e.message}finally{cartReading=false;renderCart()}}
+function openCart(){renderCart();openDialog('#cart-dialog');if(sessionReady&&user&&!cartReady&&!cartReading&&!userSync)void refreshCart()}
+async function refreshCart(){if(!user||cartReading||busy||userSync)return;cartReading=true;cartError='';cartReady=false;renderCart();try{const result=await api('cart');cartItems=result.items;cartReady=true;updateCartReminder();render()}catch(e){cartError=e.message}finally{cartReading=false;renderCart()}}
 function renderCart(){
  const host=$('#cart-items'),summary=$('#cart-summary'),actions=$('#cart-actions'),count=cartItems.reduce((n,p)=>n+p.quantity,0);
  $('#drawer-count').textContent=cartReady?'('+count+')':'';summary.innerHTML='';actions.innerHTML='';actions.hidden=true;host.removeAttribute('aria-busy');
