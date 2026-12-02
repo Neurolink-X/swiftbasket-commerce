@@ -18,3 +18,5 @@ body{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-seri
 .sector-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:16px 0}.sector-overview{margin-bottom:18px}.sector-overview h2{font-size:1.25rem;line-height:1.4}.sector-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:16px 0}.sector-metrics article{display:grid;gap:5px;border:1px solid var(--line);padding:12px;border-radius:8px}.sector-metrics small{color:var(--muted)}.spec-field-note{grid-column:1/-1;margin:0;font-size:12px}.sector-tools .field{min-width:0}
 
 .operations-grid{display:grid;gap:16px}.sku-label{overflow-wrap:anywhere;font-family:monospace}.operations-grid textarea{font-family:monospace;font-size:12px}
+
+.support-assistant{margin-bottom:16px}.assistant-messages{max-height:360px;overflow:auto}.assistant-question{font-weight:600;margin:12px 0 5px}.operations-alerts{margin-bottom:16px}.operations-alerts button{display:grid;text-align:left;gap:5px}.operations-alerts button strong{font-size:1.4rem}

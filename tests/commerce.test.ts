@@ -222,3 +222,14 @@ test('owner-entered jewellery pricing uses actual purity, validated net weight a
  const preview=await call(path,'POST',b);assert.equal(preview.quote.price,1115000);assert.equal(scalar('SELECT price n FROM products'),500000);
  await call(path,'POST',{...b,apply:true,expectedPrice:preview.quote.price,confirmFinalPrice:true});assert.equal(scalar('SELECT price n FROM products'),1115000);await denied(()=>call(path,'POST',b),409);
 });
+
+test('cart snapshots, postcode quotes, recommendations and order history respect ownership and active stock',async()=>{
+ await registerAndApprove();const a=await product(seller,{name:'Fresh rice'}),b=await product(seller,{name:'Fresh dal'});await product(seller,{name:'No stock',stock:0});
+ assert.equal((await call('recommendations?pin=201301&category=Groceries&exclude='+a,'GET',{},null)).items[0].id,b);
+ assert.equal((await call('recommendations?pin=999999','GET',{},null)).items.length,0);
+ const updated=await cart(a,1);assert.equal(updated.items[0].quantity,1);
+ await denied(()=>call('checkout/quote','POST',{pin:'999999'},buyer),409);
+ await call('checkout/quote','POST',{pin:'201301'},buyer);const order=await checkout(buyer,crypto.randomUUID(),{paymentMethod:'cod'});
+ assert.equal((await call('orders?q=Fresh rice','GET',{},buyer)).total,1);assert.equal((await call('orders?q='+order.id,'GET',{},other)).total,0);assert.equal((await call('orders?page=2','GET',{},buyer)).orders.length,0);
+ await denied(()=>call('admin/operations','GET',{},buyer),403);assert.equal((await call('admin/operations')).counts.low_stock,3);
+});

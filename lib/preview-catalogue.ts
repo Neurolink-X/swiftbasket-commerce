@@ -3,6 +3,7 @@ import {defaultPlatform,productEnabled} from './platform';
 /** Explicit read-only preview while the NEW isolated database has not been configured. Never a fallback for DB failures. */
 export function previewCatalogue(request:Request,path:string[]){
  const url=new URL(request.url),products=seedProducts.map(p=>({...p,id:'sample-'+p.id,price:p.price*100,mrp:p.mrp*100,stock:50,sample:1,status:'approved',description:'Read-only preview product. No real order or payment is available before database setup.',shop_name:'Sample catalogue',rating:null,review_count:0}));
+ if(path.join('/')==='recommendations')return {items:[],setupPending:true};
  if(path.join('/')==='offers')return {offers:[],setupPending:true};
  if(path.join('/')==='platform')return {settings:defaultPlatform,setupPending:true};
  if(path.join('/')==='me')return {user:null,shop:null,database:'not_configured',setupPending:true,mode:'preview',settings:defaultPlatform};

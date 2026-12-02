@@ -33,3 +33,5 @@ body[data-store-type=selected] #shelves{margin-top:28px}body[data-store-type=sel
 .banner-photo{width:100%;max-width:540px;justify-self:center;overflow:hidden;border-radius:14px;aspect-ratio:4/3;background:#f5f2ef}.banner-photo img{display:block;width:100%;height:100%;object-fit:cover}.sector-art{isolation:isolate;position:relative;min-height:160px}.sector-art span{box-shadow:0 8px 20px #0000000d}.photo-gallery{display:flex;gap:8px;overflow:auto;margin:10px 0}.photo-gallery button{padding:3px;flex:none}.photo-gallery img{display:block;object-fit:cover;border-radius:4px}@media(max-width:600px){.banner-photo{max-width:100%;aspect-ratio:16/9}.sector-art{min-height:0}}
 
 .sector-illustration{display:block;width:min(100%,360px);height:auto;max-height:300px;margin:auto;color:var(--brand-accent)}
+
+#recommended-section[hidden],#related-products[hidden]{display:none}#related-products{margin-block:20px}#related-products .collection-products{grid-template-columns:repeat(2,minmax(0,1fr))}
