@@ -1,4 +1,3 @@
 import {cache} from 'react';
-import {readPlatform,defaultPlatform} from './platform';
-import {postgresDatabase} from './postgres';
-export const requestPlatform=cache(async()=>process.env.DATABASE_URL?readPlatform(postgresDatabase(process.env.DATABASE_URL)):defaultPlatform);
+import {storefrontSeoContext} from './seo-runtime';
+export const requestPlatform=cache(async()=>(await storefrontSeoContext()).settings);

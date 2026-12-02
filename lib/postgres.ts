@@ -14,7 +14,7 @@ export function postgresQuery(source:string){
 pg.types.setTypeParser(20,value=>Number(value));pg.types.setTypeParser(1700,value=>Number(value));
 let pool:pg.Pool|undefined;
 export function postgresDatabase(connectionString:string):DatabaseBinding{
- pool??=new pg.Pool({connectionString,max:2,idleTimeoutMillis:15000,connectionTimeoutMillis:10000,ssl:['localhost','127.0.0.1','::1'].includes(new URL(connectionString).hostname)?undefined:{rejectUnauthorized:true,...(process.env.DATABASE_CA_CERT?{ca:process.env.DATABASE_CA_CERT}:{})}});
+ if(!pool){pool=new pg.Pool({connectionString,max:2,idleTimeoutMillis:15000,connectionTimeoutMillis:3000,ssl:['localhost','127.0.0.1','::1'].includes(new URL(connectionString).hostname)?undefined:{rejectUnauthorized:true,...(process.env.DATABASE_CA_CERT?{ca:process.env.DATABASE_CA_CERT}:{})}});pool.on('error',()=>console.warn('Idle database connection lost'));}
  return bindingForPool(pool);
 }
 export function bindingForPool(connection:Pick<pg.Pool,'query'|'connect'>):DatabaseBinding{
