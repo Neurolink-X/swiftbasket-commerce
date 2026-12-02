@@ -5,14 +5,10 @@ import {merchandising} from './sector-merchandising';
 import {homeHero,departmentVisual,shoppingActivities} from './home-merchandising';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
 const icons:Record<string,string>={'Fashion':'👕','Groceries':'🥑','Dairy & breakfast':'🥛','Snacks & drinks':'🍿','Electronics':'🎧','Mobiles & accessories':'📱','Appliances':'☕','Beauty':'🧴','Home & living':'🏡','Corrugated boxes':'📦','Packaging supplies':'🧰','Disposable plates':'🍽️','Gifts':'🎁','Personalised gifts':'💌','Flowers & occasions':'💐','Jewellery':'💎','Watches & accessories':'⌚','Footwear':'👟','Bags & accessories':'👜','Travel & more':'🎒','Sports & fitness':'🏸','Books & toys':'📚','Stationery & craft':'✏️','Pet supplies':'🐾'};
-/** Darken a custom colour until white labels meet WCAG AA contrast. */
-export function actionAccent(hex:string){
- const channels=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
- const luminance=(rgb:number[])=>rgb.reduce((sum,x,i)=>{const s=x/255;return sum+[.2126,.7152,.0722][i]*(s<=.04045?s/12.92:((s+.055)/1.055)**2.4)},0);
- while(luminance(channels)>(1.05/4.5-.05))for(let i=0;i<3;i++)channels[i]=Math.floor(channels[i]*.9);
- return '#'+channels.map(x=>x.toString(16).padStart(2,'0')).join('');
-}
+import {currentTheme,themeCss} from './store-theme';
+export {actionAccent} from './store-theme';
 export function platformStorefront(settings:PlatformSettings){
+ const theme=currentTheme(settings);
  const brand=esc(settings.brandName),headline=esc(settings.headline),tagline=esc(settings.tagline);
  const experience=experienceFor(settings);
  const single=settings.mode!=='multi',sectors=activeSectors(settings),quick=settings.shoppingModes.includes('quick'),shop=settings.shoppingModes.includes('shop');
@@ -26,8 +22,8 @@ export function platformStorefront(settings:PlatformSettings){
  const hideMode=(html:string,m:string)=>html.replace(new RegExp('(<button[^>]*data-mode="'+m+'"[^>]*)(>)','g'),'$1 hidden$2');
  let html=STORE_HTML.replace(/<title>.*?<\/title>/,`<title>${brand} — ${headline}</title>`)
  .replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${tagline}">`)
- .replace(/<meta name="theme-color" content="[^"]*">/,`<meta name="theme-color" content="${settings.accent}">`)
- .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single&&sectors.length===1?sectors[0]:settings.mode==='selected'?'selected':'multi'}" data-config-version="${settings.version}" data-layout="${experience.layout}" data-catalogue-title="${esc(experience.catalogue)}">`)
+ .replace(/<meta name="theme-color" content="[^"]*">/,`<meta name="theme-color" content="${theme}">`)
+ .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single&&sectors.length===1?sectors[0]:settings.mode==='selected'?'selected':'multi'}" data-config-version="${settings.version}" data-theme-color="${theme}" data-layout="${experience.layout}" data-catalogue-title="${esc(experience.catalogue)}">`)
  .replace(/<div class="announcement">[\s\S]*?<\/div>/,`<div class="announcement">${brand} <span>Availability and delivery confirmed at checkout</span></div>`)
  .replace(/<div class="banner-tiles"[\s\S]*?<\/div>/,()=>hero)
  .replace(/<section class="benefit-strip">[\s\S]*?<\/section>/,'<section class="platform-intro"><strong>Shop with clarity</strong><p>Current stock · Server-checked totals · Available payment methods at checkout</p></section>')
@@ -58,7 +54,7 @@ export function platformStorefront(settings:PlatformSettings){
  .replace(/<section class="promos">[\s\S]*?<\/section>/,'')
  .replace(/<section class="collection-sections"[\s\S]*?<section id="shelves">/,`<section class="collection-sections" aria-label="Shop by department">${collections}</section><section id="shelves">`)
  .replace(/<section class="closing-banner">[\s\S]*?<\/section>/,`<section class="closing-banner"><span>DISCOVER ${brand}</span><h2>${headline}</h2><p>${tagline}</p><div class="closing-mark">${esc(settings.brandName.charAt(0))}.</div></section>`)
- .replace('</head>',`<style>:root{--brand-accent:${actionAccent(settings.accent)};--store-tint:${settings.accent};--green:var(--brand-accent)}</style></head>`);
+ .replace('</head>',`<style>${themeCss(settings)}</style></head>`);
  if(single||!(quick&&shop)){
   html=html.replace(/<div class="banner-actions">[\s\S]*?<\/div>/,`<div class="banner-actions"><button class="primary" id="shop-now">${esc(experience.cta)} →</button></div>`);
  }

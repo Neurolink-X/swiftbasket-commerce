@@ -209,7 +209,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   mustAdmin();
   if(route==='admin/platform'&&method==='GET')return {settings,industries};
   if(route==='admin/platform'&&method==='PUT'){
-   const next=validatePlatform(body);const value=JSON.stringify({...next,version:next.version+1});
+   const next=validatePlatform({...body,theme:body.theme??settings.theme,heroImages:body.heroImages??settings.heroImages});const value=JSON.stringify({...next,version:next.version+1});
    const write=next.version===0?stmt("INSERT INTO platform_settings(id,value,version) VALUES('storefront',?,1) ON CONFLICT(id) DO NOTHING",value):stmt("UPDATE platform_settings SET value=?,version=version+1 WHERE id='storefront' AND version=?",value,next.version);
    const result=await db.batch([write]);if(!result[0].meta.changes)throw new ApiError(409,'Platform settings changed in another session. Refresh before saving.');await audit('platform.configuration_saved','storefront').run();return {settings:await readPlatform(db)};
   }
