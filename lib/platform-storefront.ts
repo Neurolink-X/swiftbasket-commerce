@@ -6,6 +6,7 @@ import {experienceFor} from './industry-experience';
 import {merchandising} from './sector-merchandising';
 import {homeHero,departmentVisual,shoppingActivities,campaignShelf,promotionWidgets} from './home-merchandising';
 import {storeFooter} from './store-footer';
+import {brandMark} from './brand-mark';
 import {catalogueSchema} from './product-specifications';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
 
@@ -37,7 +38,7 @@ export function platformStorefront(settings:PlatformSettings){
  .replace(/<div class="banner-tiles"[\s\S]*?<\/div>/,()=>hero.replaceAll('href="/category/','href="/shop/category/'))
  .replace(/<section class="benefit-strip">[\s\S]*?<\/section>/,'<section class="platform-intro"><strong>Shop with clarity</strong><p>Current stock · Server-checked totals · Available payment methods at checkout</p><a class="filter real-catalogue-link" href="/shop/mode/all?real=1">Shop real merchant products →</a></section>')
  .replaceAll('href="./"','href="/"')
- .replace('<span class="logo-icon">s<span>', '<span class="logo-icon">'+esc(settings.brandName.charAt(0))+'<span>')
+ .replace(/<span class="logo-icon">[\s\S]*?<\/span><\/span>/,()=>brandMark(settings,true))
  .replace('aria-label="SwiftBasket home"',`aria-label="${brand} home"`)
  .replace('swiftbasket<span class="logo-dot">',`${brand}<span class="logo-dot">`)
  .replace('>swiftbasket.</a>',`>${brand}</a>`)
