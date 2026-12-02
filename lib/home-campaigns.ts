@@ -1,0 +1,6 @@
+import {ApiError,categories,text,mediaUrl} from './domain';
+import type {PlatformSettings} from './platform';
+export type Campaign={title:string;description:string;category:string;image:string;starts:string;ends:string;enabled:boolean};
+function date(v:unknown){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw new ApiError(400,'Enter a valid campaign date.');return v}
+export function validateCampaigns(value:unknown):Campaign[]{if(value===undefined)return [];if(!Array.isArray(value)||value.length>6)throw new ApiError(400,'Maximum six homepage campaigns.');return value.map(c=>{if(!c||!categories.includes(c.category)||typeof c.enabled!=='boolean')throw new ApiError(400,'Choose a valid campaign category.');const starts=date(c.starts),ends=date(c.ends);if(ends<starts)throw new ApiError(400,'Campaign end must be on or after start.');return {title:text(c.title,'Campaign title',3,70),description:text(c.description,'Campaign description',3,130),category:c.category,image:c.image?mediaUrl(c.image):'',starts,ends,enabled:c.enabled}})}
+export function activeCampaigns(s:PlatformSettings,at=Date.now()){const today=new Date(at+19800000).toISOString().slice(0,10);return (s.campaigns||[]).filter(c=>c.enabled&&c.starts<=today&&c.ends>=today&&s.enabledCategories.includes(c.category))}

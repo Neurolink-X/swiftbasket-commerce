@@ -1,37 +1,36 @@
+import {motionIcon,motionKey} from './motion-icons';
 import {STORE_HTML} from './storefront';
-import {activeSectors,industries,type PlatformSettings} from './platform';
+import {activeSectors,industries,sectorGroups,fairCategories,type PlatformSettings} from './platform';
 import {experienceFor} from './industry-experience';
 import {merchandising} from './sector-merchandising';
-import {sectorArt} from './sector-art';
+import {homeHero,departmentVisual,shoppingActivities,campaignShelf,promotionWidgets} from './home-merchandising';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
-const icons:Record<string,string>={'Fashion':'👕','Groceries':'🥑','Dairy & breakfast':'🥛','Snacks & drinks':'🍿','Electronics':'🎧','Mobiles & accessories':'📱','Appliances':'☕','Beauty':'🧴','Home & living':'🏡','Corrugated boxes':'📦','Packaging supplies':'🧰','Disposable plates':'🍽️','Gifts':'🎁','Personalised gifts':'💌','Flowers & occasions':'💐','Jewellery':'💎','Watches & accessories':'⌚','Footwear':'👟','Bags & accessories':'👜','Travel & more':'🎒','Sports & fitness':'🏸','Books & toys':'📚','Stationery & craft':'✏️','Pet supplies':'🐾'};
-/** Darken a custom colour until white labels meet WCAG AA contrast. */
-export function actionAccent(hex:string){
- const channels=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
- const luminance=(rgb:number[])=>rgb.reduce((sum,x,i)=>{const s=x/255;return sum+[.2126,.7152,.0722][i]*(s<=.04045?s/12.92:((s+.055)/1.055)**2.4)},0);
- while(luminance(channels)>(1.05/4.5-.05))for(let i=0;i<3;i++)channels[i]=Math.floor(channels[i]*.9);
- return '#'+channels.map(x=>x.toString(16).padStart(2,'0')).join('');
-}
+
+import {currentTheme,themeCss} from './store-theme';
+export {actionAccent} from './store-theme';
 export function platformStorefront(settings:PlatformSettings){
+ const theme=currentTheme(settings);
  const brand=esc(settings.brandName),headline=esc(settings.headline),tagline=esc(settings.tagline);
  const experience=experienceFor(settings);
  const single=settings.mode!=='multi',sectors=activeSectors(settings),quick=settings.shoppingModes.includes('quick'),shop=settings.shoppingModes.includes('shop');
- const featured=(settings.mode==='selected'?[...new Set([...sectors.map(k=>industries[k].categories.find(c=>settings.enabledCategories.includes(c))).filter((c):c is string=>!!c),...settings.enabledCategories])]:single?settings.enabledCategories:['Fashion','Electronics','Beauty',...settings.enabledCategories].filter((c,i,a)=>settings.enabledCategories.includes(c)&&a.indexOf(c)===i)).slice(0,3);
- const heroKey=settings.mode==='multi'?'multi':sectors.length===1?sectors[0]:undefined;
- const customHero=heroKey?settings.heroImages?.[heroKey]:undefined;
- const tiles=settings.enabledCategories.slice(0,4).map(c=>'<span>'+esc(icons[c]||'🛍️')+'</span>').join('');
+ const featured=settings.mode==='selected'?fairCategories(settings,Math.min(6,settings.enabledCategories.length)):single?settings.enabledCategories.slice(0,6):['Fashion','Electronics','Beauty',...settings.enabledCategories].filter((c,i,a)=>settings.enabledCategories.includes(c)&&a.indexOf(c)===i).slice(0,3);
+ const hero=homeHero(settings);
+ const groups=sectorGroups(settings),sectorNav=groups.length>1?'<section class="sector-directory" aria-label="Shop by sector"><div class="section-head"><div><h2>Shop by sector</h2><p>Browse a department or shop everything in one basket.</p></div></div><div class="sector-directory-grid"><button type="button" data-sector="all" aria-pressed="true">'+motionIcon('all','tile',false)+'<strong>All sectors</strong></button>'+groups.map(g=>'<button type="button" data-sector="'+esc(g.key)+'" aria-pressed="false">'+motionIcon(motionKey(g.categories[0]),'tile',false)+'<strong>'+esc(g.label)+'</strong><small>'+g.categories.length+' collections</small></button>').join('')+'</div></section>':'';
+ const bookLinks=settings.enabledCategories.includes('Books')?'<section class="book-links"><a href="/category/books">Book catalogue</a><a href="/shopping-guide/books">Book buying guide</a><a href="/seller">Sell books</a></section>':'';
  const collections=featured.map(c=>`<section class="department"><div class="section-head"><div><div class="eyebrow">EXPLORE THE COLLECTION</div><h2>${esc(c)}</h2><p>Browse current products and availability.</p></div><button class="text-button" data-category="${esc(c)}">Browse →</button></div><div class="collection-products" data-collection-products="${esc(c)}"><p>Discover the collection below.</p></div></section>`).join('');
  const guides=`<section class="industry-guide" aria-label="${esc(experience.guideTitle)}"><h2>${esc(experience.guideTitle)}</h2><div class="industry-guide-grid">${experience.guides.map(([title,body])=>`<article><strong>${esc(title)}</strong><p>${esc(body)}</p></article>`).join('')}</div></section>`;
- const links=merchandising(settings).map(t=>`<button class="merch-tile" data-category="${esc(t.category)}"${t.keyword?' data-keyword="'+esc(t.keyword)+'"':''}><span aria-hidden="true">${esc(icons[t.category]||'🛍️')}</span><strong>${esc(t.title)}</strong><small>${esc(t.description)}</small></button>`).join('');
- const merch=`<section class="merchandising"><div class="section-head"><div><span class="eyebrow">FIND YOUR COLLECTION</span><h2>${single?'Explore by product type':'Shop departments'}</h2></div></div><div class="merch-grid">${links}</div></section>`;
- const rail=settings.enabledCategories.map(c=>`<button data-category="${esc(c)}"><span aria-hidden="true">${esc(icons[c]||'🛍️')}</span>${esc(c)}</button>`).join('');
+ const links=merchandising(settings).map(t=>`<button class="merch-tile" data-category="${esc(t.category)}"${t.keyword?' data-keyword="'+esc(t.keyword)+'"':''}${t.genre?' data-book-genre="'+esc(t.genre)+'"':''}>${t.genre?motionIcon('bookstore','tile',false):departmentVisual(t.category,settings)}<strong>${esc(t.title)}</strong><small>${esc(t.description)}</small></button>`).join('');
+ const merch=`<section class="merchandising"><div class="section-head"><div><span class="eyebrow">FIND YOUR COLLECTION</span><h2>${settings.enabledCategories.length===1&&settings.enabledCategories[0]==='Books'?'Explore by genre':single?'Explore by product type':'Shop departments'}</h2></div></div><div class="merch-grid">${links}</div></section>`;
+ const rail=['All',...settings.enabledCategories].map(c=>`<button data-category="${esc(c)}" class="${c==='All'?'active':''}" aria-pressed="${c==='All'}">${motionIcon(motionKey(c),'sector',false)}${esc(c==='All'?(single?'All products':'For you'):c)}</button>`).join('');
+ const categoryTiles=settings.enabledCategories.map(c=>`<button class="category" data-category="${esc(c)}" aria-pressed="false">${motionIcon(motionKey(c),'tile',false)}${esc(c)}</button>`).join('');
+ const heroMotion=motionIcon(settings.enabledCategories.length===1||single&&sectors.length===1?motionKey(settings.enabledCategories[0]):'discover','hero');
  const hideMode=(html:string,m:string)=>html.replace(new RegExp('(<button[^>]*data-mode="'+m+'"[^>]*)(>)','g'),'$1 hidden$2');
  let html=STORE_HTML.replace(/<title>.*?<\/title>/,`<title>${brand} — ${headline}</title>`)
  .replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${tagline}">`)
- .replace(/<meta name="theme-color" content="[^"]*">/,`<meta name="theme-color" content="${settings.accent}">`)
- .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single&&sectors.length===1?sectors[0]:settings.mode==='selected'?'selected':'multi'}" data-config-version="${settings.version}" data-layout="${experience.layout}" data-catalogue-title="${esc(experience.catalogue)}">`)
+ .replace(/<meta name="theme-color" content="[^"]*">/,`<meta name="theme-color" content="${theme}">`)
+ .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single&&sectors.length===1?sectors[0]:settings.mode==='selected'?'selected':'multi'}" data-config-version="${settings.version}" data-theme-color="${theme}" data-motion="${settings.promotions?.motion===false?"off":"on"}" data-layout="${experience.layout}" data-catalogue-title="${esc(experience.catalogue)}">`)
  .replace(/<div class="announcement">[\s\S]*?<\/div>/,`<div class="announcement">${brand} <span>Availability and delivery confirmed at checkout</span></div>`)
- .replace(/<div class="banner-tiles"[\s\S]*?<\/div>/,customHero?'<div class="banner-photo"><img src="'+esc(customHero)+'" alt="'+esc(heroKey==='multi'?settings.brandName:industries[heroKey! as keyof typeof industries].label)+' collection" width="640" height="420" fetchpriority="high" decoding="async"></div>':heroKey&&heroKey!=='multi'?'<div class="sector-art">'+sectorArt(heroKey)+'</div>':'<div class="banner-tiles sector-art" aria-hidden="true">'+tiles+'</div>')
+ .replace(/<div class="banner-tiles"[\s\S]*?<\/div>/,()=>hero)
  .replace(/<section class="benefit-strip">[\s\S]*?<\/section>/,'<section class="platform-intro"><strong>Shop with clarity</strong><p>Current stock · Server-checked totals · Available payment methods at checkout</p></section>')
  .replace('<span class="logo-icon">s<span>', '<span class="logo-icon">'+esc(settings.brandName.charAt(0))+'<span>')
  .replace('aria-label="SwiftBasket home"',`aria-label="${brand} home"`)
@@ -40,11 +39,17 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('© 2026 SwiftBasket',`© 2026 ${brand}`)
  .replace('About SwiftBasket',`About ${brand}`)
  .replace('For the little things that make your day.',tagline)
- .replace('EVERYDAY SHOPPING, YOUR WAY',esc(experience.eyebrow))
+ .replace('EVERYDAY SHOPPING, YOUR WAY',()=>heroMotion+esc(experience.eyebrow))
  .replace('Search for milk, headphones, and everything in between',esc(experience.search))
  .replace('Your next favourite is here.',esc(experience.catalogue))
- .replace('id="category-rail" aria-label="Shop departments"></nav>',`id="category-rail" aria-label="Shop departments">${rail}</nav>`)
+ .replace('<kbd>/</kbd></label>','</label><div class="search-actions"><button type="button" id="voice-search" aria-label="Voice search"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></button><button type="button" id="barcode-search" aria-label="Find by internal SKU"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4h4M3 4v4m18-4h-4m4 0v4M3 20h4m-4 0v-4m18 4h-4m4 0v-4M7 8v8m3-8v8m4-8v8m3-8v8"/></svg></button></div>')
+ .replace('<dialog id="info-dialog">','<dialog id="compare-dialog"><button class="close" data-close aria-label="Close comparison">×</button><div id="compare-content"></div></dialog><dialog id="barcode-dialog"><button class="close" data-close aria-label="Close barcode search">×</button><h2>Find by SKU or ISBN</h2><p>Enter the internal SB- code or, when Books is enabled, a book ISBN. Use a supported scanner if available.</p><form id="barcode-form"><label>Internal SKU / ISBN<input name="code" maxlength="64" required placeholder="SB-..." autocomplete="off"></label><button class="primary" type="submit">Find product</button></form><button class="filter" type="button" id="scan-barcode" hidden>Scan with camera</button><video id="barcode-camera" playsinline muted hidden></video><p id="barcode-status" role="status"></p></dialog><dialog id="info-dialog">')
+ .replace('<div id="toast"','<button class="compare-launch" id="compare-launch" hidden>Compare (0)</button><div id="toast"')
+ .replace('id="category-rail" aria-label="Shop departments"></nav>',()=>`id="category-rail" aria-label="Shop departments">${rail}</nav>`)
+ .replace('id="categories"></div>',()=>`id="categories">${categoryTiles}</div>`)
+ .replace('<div id="info-content"></div>',()=>'<div id="info-content"></div><template id="order-motion-template">'+motionIcon('success','success')+'</template>')
  .replace('Shopkeeper portal','Seller centre')
+ .replace('<a href="/help">Help assistant & support</a>','<a href="/help">Help assistant & support</a><a href="/shopping-guide/delivery">Delivery</a><a href="/shopping-guide/returns">Returns & refunds</a><a href="/shopping-guide/payments">Payment help</a><a href="/shopping-guide/selling">Sell with us</a>')
  .replace('<a href="https://github.com/Neurolink-X/swiftbasket-commerce" target="_blank" rel="noopener">GitHub</a>','')
  .replace('placeholder="Demo Customer"','placeholder="Full name"')
  .replace('placeholder="Sample address"','placeholder="House, street, locality and city"')
@@ -56,11 +61,11 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('Search for milk, headphones, and everything in between',single?'Search '+brand:'Search products across departments')
  .replace('What’s on your list?',single?'Explore our collections':'Shop by department')
  .replace('THE GOOD STUFF, ALL TOGETHER',single?'OUR COLLECTIONS':'THE GOOD STUFF, ALL TOGETHER')
- .replace(/<section class="hero">[\s\S]*?<\/section>/,merch+'<section id="launch-offers" class="launch-offers" hidden aria-label="Current offers"></section>')
+ .replace(/<section class="hero">[\s\S]*?<\/section>/,campaignShelf(settings)+sectorNav+promotionWidgets(settings)+'<section id="cart-reminder" class="cart-reminder" hidden aria-label="Saved basket"></section><section id="recently-viewed" class="recently-viewed department" hidden><div class="section-head"><div><h2>Still looking for these?</h2><p>Recently viewed on this device</p></div><button class="text-button" data-clear-recent>Clear history</button></div><div class="collection-products"></div></section>'+merch+bookLinks+'<section id="vendor-discovery" class="department" hidden><div class="section-head"><div><h2>Shop by seller</h2><p>Approved merchants in your active store.</p></div><button class="filter" id="vendor-next" hidden>More sellers</button></div><div class="vendor-grid"></div></section><section id="product-clips" class="department" data-configured="'+(settings.clips?.length||0)+'" hidden><div class="section-head"><div><h2>Watch & shop</h2><p>Product demonstrations from the store. Tap to play.</p></div></div><div class="clip-grid"></div></section>'+shoppingActivities(settings))
  .replace(/<section class="promos">[\s\S]*?<\/section>/,'')
  .replace(/<section class="collection-sections"[\s\S]*?<section id="shelves">/,`<section class="collection-sections" aria-label="Shop by department">${collections}</section><section id="shelves">`)
  .replace(/<section class="closing-banner">[\s\S]*?<\/section>/,`<section class="closing-banner"><span>DISCOVER ${brand}</span><h2>${headline}</h2><p>${tagline}</p><div class="closing-mark">${esc(settings.brandName.charAt(0))}.</div></section>`)
- .replace('</head>',`<style>:root{--brand-accent:${actionAccent(settings.accent)};--store-tint:${settings.accent};--green:var(--brand-accent)}</style></head>`);
+ .replace('</head>',`<style>${themeCss(settings)}</style></head>`);
  if(single||!(quick&&shop)){
   html=html.replace(/<div class="banner-actions">[\s\S]*?<\/div>/,`<div class="banner-actions"><button class="primary" id="shop-now">${esc(experience.cta)} →</button></div>`);
  }
@@ -75,5 +80,5 @@ export function platformStorefront(settings:PlatformSettings){
  if(!quick)html=hideMode(html,'quick');
  if(!shop)html=hideMode(html,'shop');
  if(!(quick&&shop))html=html.replace('<nav class="mode-nav"','<nav class="mode-nav" hidden');
- return html.replace('<script src="/store.js">','<script defer src="/store.js">');
+ return html.replace('<script src="/store.js"></script>',()=>'<script defer src="/store.js"></script>'+(settings.promotions?.motion===false?'':'<script defer src="/store-motion.js"></script>')).replace('width=device-width,initial-scale=1','width=device-width,initial-scale=1,viewport-fit=cover');
 }

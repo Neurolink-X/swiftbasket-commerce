@@ -1,8 +1,10 @@
 import {seedProducts} from './seed-products';
-import {defaultPlatform,productEnabled} from './platform';
+import {defaultPlatform,productEnabled,sectorGroups} from './platform';
 /** Explicit read-only preview while the NEW isolated database has not been configured. Never a fallback for DB failures. */
 export function previewCatalogue(request:Request,path:string[]){
  const url=new URL(request.url),products=seedProducts.map(p=>({...p,id:'sample-'+p.id,price:p.price*100,mrp:p.mrp*100,stock:50,sample:1,status:'approved',description:'Read-only preview product. No real order or payment is available before database setup.',shop_name:'Sample catalogue',rating:null,review_count:0}));
+ if(path.join('/')==='vendors')return {items:[],page:1,hasMore:false,setupPending:true};
+ if(path.join('/')==='product-clips')return {items:[],setupPending:true};
  if(path.join('/')==='recommendations')return {items:[],setupPending:true};
  if(path.join('/')==='offers')return {offers:[],setupPending:true};
  if(path.join('/')==='platform')return {settings:defaultPlatform,setupPending:true};
@@ -10,7 +12,9 @@ export function previewCatalogue(request:Request,path:string[]){
  if(path[0]!=='products')return null;
  if(path[1]){const p=products.find(p=>p.id===path[1]&&productEnabled(defaultPlatform,p));return p?{product:p,reviews:[],setupPending:true}:null}
  const q=(url.searchParams.get('q')||'').toLowerCase(),category=url.searchParams.get('category'),mode=url.searchParams.get('mode');let list=products.filter(p=>productEnabled(defaultPlatform,p)&&(!q||(p.name+' '+p.category+' '+p.size+' '+p.description).toLowerCase().includes(q))&&(!category||category==='All'||p.category===category)&&(!mode||mode==='all'||p.mode===mode));
+ const sector=url.searchParams.get('sector');if(sector&&sector!=='all'){const group=sectorGroups(defaultPlatform).find(g=>g.key===sector);list=list.filter(p=>group?.categories.includes(p.category))}if(url.searchParams.has('isbn')||url.searchParams.has('vendor'))list=[];
  if([...url.searchParams.keys()].some(k=>k.startsWith('spec_')))list=[]; // sample catalogue has no verified structured specs
+ if(url.searchParams.has('barcode')){const code=url.searchParams.get('barcode')||'';list=list.filter(p=>'SB-'+p.id.toUpperCase()===code.toUpperCase())}
  const min=url.searchParams.get('minPrice'),max=url.searchParams.get('maxPrice');if(min)list=list.filter(p=>p.price>=Number(min));if(max)list=list.filter(p=>p.price<=Number(max));if(url.searchParams.get('inStock')==='true')list=list.filter(p=>p.stock>0);
- if(url.searchParams.get('sort')==='low')list.sort((a,b)=>a.price-b.price);if(url.searchParams.get('sort')==='high')list.sort((a,b)=>b.price-a.price);const limit=Math.min(24,Math.max(1,Math.floor(Number(url.searchParams.get('limit'))||24))),page=Math.max(1,Math.floor(Number(url.searchParams.get('page'))||1));return {products:list.slice((page-1)*limit,page*limit),total:list.length,page,pages:Math.ceil(list.length/limit),settings:defaultPlatform,setupPending:true};
+ if(url.searchParams.get('sort')==='low')list.sort((a,b)=>a.price-b.price);if(url.searchParams.get('sort')==='high')list.sort((a,b)=>b.price-a.price);const limit=Math.min(24,Math.max(1,Math.floor(Number(url.searchParams.get('limit'))||24))),page=Math.max(1,Math.floor(Number(url.searchParams.get('page'))||1));if(url.searchParams.get('view')==='collection')return {products:list.slice(0,Math.min(limit,8)).map(({id,name,category,price,size,image,sample})=>({id,name,category,price,size,image,sample})),configurationVersion:defaultPlatform.version,setupPending:true};return {products:list.slice((page-1)*limit,page*limit),total:list.length,page,pages:Math.ceil(list.length/limit),settings:defaultPlatform,setupPending:true};
 }

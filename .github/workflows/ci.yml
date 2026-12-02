@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,8 +15,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: node scripts/check-assets.mjs
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:postgres
       - run: npm run build
       - run: npm run test:smoke
+      - run: npm install --prefix /tmp/swiftbasket-browser --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/swiftbasket-browser/node_modules/.bin/playwright install --with-deps chromium
+      - run: node scripts/test-responsive.mjs
