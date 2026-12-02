@@ -24,4 +24,4 @@ export const specFields:Record<string,SpecField[]>={
 export const wholesaleCategory=(category:string)=>['Corrugated boxes','Packaging supplies','Disposable plates'].includes(category);
 export const maxQuantity=(category:string)=>wholesaleCategory(category)?1000:20;
 export function readSpecs(raw:unknown):Record<string,string>{try{const x=typeof raw==='string'?JSON.parse(raw):raw;return x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).filter(([,v])=>typeof v==='string')) as Record<string,string>:{};}catch{return {}}}
-export function unitPrice(p:{price:number;bulk_min?:number;bulk_price?:number},qty:number){return p.bulk_min&&p.bulk_price&&qty>=p.bulk_min?p.bulk_price:p.price}
+export function unitPrice(p:{price:number;bulk_min?:number;bulk_price?:number;bulk_min2?:number;bulk_price2?:number;bulk_min3?:number;bulk_price3?:number},qty:number){return p.bulk_min3&&p.bulk_price3&&qty>=p.bulk_min3?p.bulk_price3:p.bulk_min2&&p.bulk_price2&&qty>=p.bulk_min2?p.bulk_price2:p.bulk_min&&p.bulk_price&&qty>=p.bulk_min?p.bulk_price:p.price}

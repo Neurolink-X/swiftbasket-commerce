@@ -1,6 +1,6 @@
 import pg from 'pg';
 import type {DatabaseBinding,Statement,QueryResult} from './database';
-const tables=new Set(['platform_settings','accounts','addresses','audit_log','carts','coupons','fulfilments','order_events','order_items','orders','products','reviews','shops','tickets','wishlists','payment_claims']);
+const tables=new Set(['platform_settings','accounts','addresses','audit_log','carts','coupons','fulfilments','order_events','order_items','orders','products','reviews','shops','tickets','wishlists','payment_claims','trade_requests','business_profiles']);
 /** Only server-authored templates enter this adapter. Values always use PostgreSQL bind parameters. */
 export function postgresQuery(source:string){
  let n=0;let quoted=false;let query='';
