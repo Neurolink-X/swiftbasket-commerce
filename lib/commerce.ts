@@ -14,6 +14,7 @@ import {boundedJson} from './request-safety';
 import {metalQuote} from './metal-pricing';
 import {paymentInstructions,paymentMethod,paymentReference} from './payments';
 import {accountRecords} from './account-records';
+import {BOX_MARKER,boxConfig,encodeBox,decodeBox,matchingBox} from './box-config';
 type Identity={userId:string;email:string;displayName:string}|null;
 type Runtime={db:DatabaseBinding;identity:Identity;ownerEmail?:string;manualUpiEnabled?:boolean;allowMerchantSandbox?:boolean};
 const now=()=>new Date().toISOString(),uuid=()=>crypto.randomUUID();
@@ -100,11 +101,27 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   if(gstin&&!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin))throw new ApiError(400,'GSTIN format is invalid.');
   await run('INSERT INTO business_profiles(user_id,name,gstin,billing_address,pin,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET name=excluded.name,gstin=excluded.gstin,billing_address=excluded.billing_address,pin=excluded.pin,updated_at=excluded.updated_at',user(),name,gstin,billingAddress,postal,now());return {ok:true};
  }
- if(route==='rfqs'&&method==='GET')return {requests:await all('SELECT r.*,o.id AS order_id FROM trade_requests r LEFT JOIN orders o ON o.trade_request_id=r.id WHERE r.buyer_id=? ORDER BY r.created_at DESC LIMIT 100',user())};
+ if(route==='boxes/suppliers'&&method==='GET'){
+  if(!settings.enabledCategories.includes('Corrugated boxes')||!settings.shoppingModes.includes('shop'))throw new ApiError(404,'Box shopping is disabled.');
+  return {items:await all("SELECT s.id,s.name,s.city FROM shops s WHERE s.status='approved' AND s.sample=0 AND EXISTS(SELECT 1 FROM products p WHERE p.shop_id=s.id AND p.category='Corrugated boxes' AND p.mode='shop' AND p.status='approved' AND p.sample=0) ORDER BY s.name,s.id LIMIT 50")};
+ }
+ if(route==='boxes/requests'&&method==='POST'){
+  const buyer=user(),c=boxConfig(body),ids=body.shopIds;
+  if(!settings.enabledCategories.includes('Corrugated boxes')||!settings.shoppingModes.includes('shop'))throw new ApiError(409,'Box shopping is disabled.');
+  if(!Array.isArray(ids)||!ids.length||ids.length>5||new Set(ids).size!==ids.length)throw new ApiError(400,'Choose 1–5 different suppliers.');
+  const open=await one("SELECT COUNT(*) AS n FROM trade_requests WHERE buyer_id=? AND status IN ('requested','offered','countered')",buyer);if(Number(open.n)+ids.length>20)throw new ApiError(409,'Resolve existing requests first (maximum 20 open requests).');
+  const group=uuid(),notes=encodeBox(c,group),at=now(),writes=[];
+  for(const raw of ids){const id=text(raw,'Supplier',1,100),p=await one("SELECT p.id,p.name,p.shop_id FROM products p JOIN shops s ON s.id=p.shop_id WHERE p.shop_id=? AND p.category='Corrugated boxes' AND p.mode='shop' AND p.sample=0 AND p.status='approved' AND s.status='approved' AND s.sample=0 ORDER BY p.id LIMIT 1",id);if(!p)throw new ApiError(409,'One selected supplier is no longer available. Refresh the list.');
+   const rid=uuid();writes.push(stmt("INSERT INTO trade_requests(id,buyer_id,shop_id,product_id,product_name,quantity,pin,notes,status,version,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,'requested',1,?,?)",rid,buyer,id,p.id,'Custom corrugated box enquiry',c.quantity,c.pin,notes,at,at),audit('box.requested',rid));
+  }
+  await db.batch(writes);return {group,count:ids.length};
+ }
+ if(route==='rfqs'&&method==='GET')return {requests:await all('SELECT r.*,s.name AS shop_name,o.id AS order_id FROM trade_requests r JOIN shops s ON s.id=r.shop_id LEFT JOIN orders o ON o.trade_request_id=r.id WHERE r.buyer_id=? ORDER BY r.created_at DESC LIMIT 100',user()),manualUpiEnabled:runtime.manualUpiEnabled===true};
  if(route==='seller/rfqs'&&method==='GET'){const s=await shop();return {requests:await all('SELECT * FROM trade_requests WHERE shop_id=? ORDER BY created_at DESC LIMIT 100',s.id)}}
  if(route==='admin/rfqs'&&method==='GET'){mustAdmin();return {requests:await all('SELECT * FROM trade_requests ORDER BY created_at DESC LIMIT 100')}}
  if(route==='rfqs'&&method==='POST'){
   const id=text(body.productId,'Product'),quantity=integer(body.quantity,'Requested quantity',1,100000),postal=pin(body.pin),notes=text(body.notes||'No additional requirements','Requirements',1,1500);
+  if(notes.startsWith(BOX_MARKER))throw new ApiError(400,'Use the box configurator for custom requests.');
   const p=await one("SELECT p.* FROM products p JOIN shops s ON s.id=p.shop_id WHERE p.id=? AND p.status='approved' AND s.status='approved'",id);
   if(!p||p.sample||!wholesaleCategory(p.category)||!productEnabled(settings,p))throw new ApiError(404,'Trade product unavailable.');
   if(quantity<p.minimum)throw new ApiError(400,'Minimum quantity is '+p.minimum+'.');
@@ -115,9 +132,11 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   const s=await shop();if(s.status!=='approved')throw new ApiError(403,'Approved seller required.');
   const r=await one('SELECT * FROM trade_requests WHERE id=? AND shop_id=?',path[2],s.id);if(!r)throw new ApiError(404,'Request not found.');
   const version=integer(body.version,'Request version',1,100000000),price=integer(body.unitPrice,'Unit price',100,100000000),freight=integer(body.freight??0,'Freight',0,100000000),days=integer(body.validDays,'Validity in days',1,30),terms=text(body.terms,'Quote terms and tax treatment',3,1500);
-  if(price*r.quantity+freight>9999996500)throw new ApiError(400,'Quote amount exceeds supported limit.');
+  const custom=decodeBox(r.notes);let qty=r.quantity,productId=r.product_id,productName=r.product_name;
+  if(custom){const listing=await one("SELECT * FROM products WHERE id=? AND shop_id=? AND sample=0 AND status='approved'",text(body.productId,'Matching approved product'),s.id);const match=listing&&productEnabled(settings,listing)?matchingBox(listing,custom.config):null;if(!match)throw new ApiError(409,'Choose an approved SKU exactly matching the requested dimensions, ply, material, style, printing and pack quantity. Create and approve a matching listing first.');qty=match;productId=listing.id;productName=listing.name;}
+  if(price*qty+freight>9999996500)throw new ApiError(400,'Quote amount exceeds supported limit.');
   const expiry=new Date(Date.now()+days*86400000).toISOString();
-  const changed=await run("UPDATE trade_requests SET status='offered',unit_price=?,freight=?,terms=?,expires_at=?,version=version+1,updated_at=? WHERE id=? AND shop_id=? AND version=? AND status IN ('requested','offered','countered')",price,freight,terms,expiry,now(),r.id,s.id,version);if(!changed.meta.changes)throw new ApiError(409,'Request changed or is closed.');return {ok:true};
+  const changed=await run("UPDATE trade_requests SET status='offered',unit_price=?,freight=?,terms=?,expires_at=?,product_id=?,product_name=?,quantity=?,version=version+1,updated_at=? WHERE id=? AND shop_id=? AND version=? AND status IN ('requested','offered','countered')",price,freight,terms,expiry,productId,productName,qty,now(),r.id,s.id,version);if(!changed.meta.changes)throw new ApiError(409,'Request changed or is closed.');return {ok:true};
  }
  if(path[0]==='rfqs'&&path[1]&&path[2]==='order'&&method==='POST'){
   const buyer=user(),r=await one('SELECT * FROM trade_requests WHERE id=? AND buyer_id=?',path[1],buyer);
@@ -133,6 +152,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   const method=paymentMethod(body.paymentMethod);if(!['cod','manual_upi'].includes(method))throw new ApiError(400,'Choose COD or UPI for this trade order.');
   if(method==='manual_upi'&&!runtime.manualUpiEnabled)throw new ApiError(503,'UPI is not configured.');
   const p=await one("SELECT p.*,s.pin AS shop_pin FROM products p JOIN shops s ON s.id=p.shop_id WHERE p.id=? AND p.shop_id=? AND p.status='approved' AND s.status='approved'",r.product_id,r.shop_id);
+  const custom=decodeBox(r.notes);if(custom&&(!p||matchingBox(p,custom.config)!==r.quantity))throw new ApiError(409,'The custom box listing changed. Request a fresh quote.');
   if(!p||p.sample||!wholesaleCategory(p.category)||!productEnabled(settings,p)||p.stock<r.quantity||r.quantity<p.minimum||(p.mode==='quick'&&p.shop_pin!==r.pin))throw new ApiError(409,'Current stock or delivery is unavailable for this quotation.');
   const id=uuid(),fid=uuid(),at=now(),due=method==='manual_upi'?new Date(Date.now()+30*60000).toISOString():null,hash=await fingerprint({rfq:r.id,version,recipient,address,total,method});
   try{await db.batch([stmt('INSERT INTO orders(id,user_id,idempotency_key,request_hash,recipient,address,pin,subtotal,delivery,discount,coupon,total,status,payment,payment_status,payment_due_at,created_at,trade_request_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',id,buyer,'rfq:'+r.id,hash,recipient,address,r.pin,subtotal,r.freight,0,null,total,'draft',method,method==='cod'?'due_on_delivery':'pending',due,at,r.id),stmt("INSERT INTO fulfilments(id,order_id,shop_id,status,updated_at) VALUES(?,?,?,'placed',?)",fid,id,r.shop_id,at),stmt('INSERT INTO order_items(id,order_id,fulfilment_id,product_id,name,unit_price,quantity) VALUES(?,?,?,?,?,?,?)',uuid(),id,fid,p.id,p.name,r.unit_price,r.quantity),stmt("UPDATE orders SET status='placed' WHERE id=?",id),audit('trade.order_created',id)]);}
@@ -144,7 +164,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   const version=integer(body.version,'Request version',1,100000000);let changed;
   if(body.action==='accept'){
    const p=await one("SELECT p.* FROM products p JOIN shops s ON s.id=p.shop_id WHERE p.id=? AND p.status='approved' AND s.status='approved'",r.product_id);
-   if(!p||!productEnabled(settings,p))throw new ApiError(409,'Product is no longer available.');
+   if(!p||!productEnabled(settings,p))throw new ApiError(409,'Product is no longer available.');const custom=decodeBox(r.notes);if(custom&&matchingBox(p,custom.config)!==r.quantity)throw new ApiError(409,'Custom specifications changed. Request a fresh quote.');
    changed=await run("UPDATE trade_requests SET status='accepted',version=version+1,updated_at=? WHERE id=? AND buyer_id=? AND version=? AND status='offered' AND expires_at>?",now(),r.id,user(),version,now());
   }else if(body.action==='counter'){
    const price=integer(body.unitPrice,'Counter unit price',100,100000000);changed=await run("UPDATE trade_requests SET status='countered',counter_price=?,version=version+1,updated_at=? WHERE id=? AND buyer_id=? AND version=? AND status='offered' AND expires_at>?",price,now(),r.id,user(),version,now());
