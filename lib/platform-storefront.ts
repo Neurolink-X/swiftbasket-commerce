@@ -1,10 +1,11 @@
+import {motionIcon,motionKey} from './motion-icons';
 import {STORE_HTML} from './storefront';
 import {activeSectors,industries,type PlatformSettings} from './platform';
 import {experienceFor} from './industry-experience';
 import {merchandising} from './sector-merchandising';
 import {homeHero,departmentVisual,shoppingActivities,campaignShelf,promotionWidgets} from './home-merchandising';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
-const icons:Record<string,string>={'Fashion':'👕','Groceries':'🥑','Dairy & breakfast':'🥛','Snacks & drinks':'🍿','Electronics':'🎧','Mobiles & accessories':'📱','Appliances':'☕','Beauty':'🧴','Home & living':'🏡','Corrugated boxes':'📦','Packaging supplies':'🧰','Disposable plates':'🍽️','Gifts':'🎁','Personalised gifts':'💌','Flowers & occasions':'💐','Jewellery':'💎','Watches & accessories':'⌚','Footwear':'👟','Bags & accessories':'👜','Travel & more':'🎒','Sports & fitness':'🏸','Books & toys':'📚','Stationery & craft':'✏️','Pet supplies':'🐾'};
+
 import {currentTheme,themeCss} from './store-theme';
 export {actionAccent} from './store-theme';
 export function platformStorefront(settings:PlatformSettings){
@@ -18,7 +19,9 @@ export function platformStorefront(settings:PlatformSettings){
  const guides=`<section class="industry-guide" aria-label="${esc(experience.guideTitle)}"><h2>${esc(experience.guideTitle)}</h2><div class="industry-guide-grid">${experience.guides.map(([title,body])=>`<article><strong>${esc(title)}</strong><p>${esc(body)}</p></article>`).join('')}</div></section>`;
  const links=merchandising(settings).map(t=>`<button class="merch-tile" data-category="${esc(t.category)}"${t.keyword?' data-keyword="'+esc(t.keyword)+'"':''}>${departmentVisual(t.category,settings)}<strong>${esc(t.title)}</strong><small>${esc(t.description)}</small></button>`).join('');
  const merch=`<section class="merchandising"><div class="section-head"><div><span class="eyebrow">FIND YOUR COLLECTION</span><h2>${single?'Explore by product type':'Shop departments'}</h2></div></div><div class="merch-grid">${links}</div></section>`;
- const rail=settings.enabledCategories.map(c=>`<button data-category="${esc(c)}"><span aria-hidden="true">${esc(icons[c]||'🛍️')}</span>${esc(c)}</button>`).join('');
+ const rail=['All',...settings.enabledCategories].map(c=>`<button data-category="${esc(c)}" class="${c==='All'?'active':''}" aria-pressed="${c==='All'}">${motionIcon(motionKey(c))}${esc(c==='All'?(single?'All products':'For you'):c)}</button>`).join('');
+ const categoryTiles=settings.enabledCategories.map(c=>`<button class="category" data-category="${esc(c)}" aria-pressed="false">${motionIcon(motionKey(c),'tile',false)}${esc(c)}</button>`).join('');
+ const heroMotion=motionIcon(settings.enabledCategories.length===1||single&&sectors.length===1?motionKey(settings.enabledCategories[0]):'discover','hero');
  const hideMode=(html:string,m:string)=>html.replace(new RegExp('(<button[^>]*data-mode="'+m+'"[^>]*)(>)','g'),'$1 hidden$2');
  let html=STORE_HTML.replace(/<title>.*?<\/title>/,`<title>${brand} — ${headline}</title>`)
  .replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${tagline}">`)
@@ -34,13 +37,15 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('© 2026 SwiftBasket',`© 2026 ${brand}`)
  .replace('About SwiftBasket',`About ${brand}`)
  .replace('For the little things that make your day.',tagline)
- .replace('EVERYDAY SHOPPING, YOUR WAY',esc(experience.eyebrow))
+ .replace('EVERYDAY SHOPPING, YOUR WAY',()=>heroMotion+esc(experience.eyebrow))
  .replace('Search for milk, headphones, and everything in between',esc(experience.search))
  .replace('Your next favourite is here.',esc(experience.catalogue))
  .replace('<kbd>/</kbd></label>','</label><div class="search-actions"><button type="button" id="voice-search" aria-label="Voice search"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></button><button type="button" id="barcode-search" aria-label="Find by internal SKU"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4h4M3 4v4m18-4h-4m4 0v4M3 20h4m-4 0v-4m18 4h-4m4 0v-4M7 8v8m3-8v8m4-8v8m3-8v8"/></svg></button></div>')
  .replace('<dialog id="info-dialog">','<dialog id="compare-dialog"><button class="close" data-close aria-label="Close comparison">×</button><div id="compare-content"></div></dialog><dialog id="barcode-dialog"><button class="close" data-close aria-label="Close barcode search">×</button><h2>Find by SwiftBasket SKU</h2><p>Enter the internal SB- code, or use a supported scanner.</p><form id="barcode-form"><label>Internal SKU<input name="code" maxlength="64" required placeholder="SB-..." autocomplete="off"></label><button class="primary" type="submit">Find product</button></form><button class="filter" type="button" id="scan-barcode" hidden>Scan with camera</button><video id="barcode-camera" playsinline muted hidden></video><p id="barcode-status" role="status"></p></dialog><dialog id="info-dialog">')
  .replace('<div id="toast"','<button class="compare-launch" id="compare-launch" hidden>Compare (0)</button><div id="toast"')
- .replace('id="category-rail" aria-label="Shop departments"></nav>',`id="category-rail" aria-label="Shop departments">${rail}</nav>`)
+ .replace('id="category-rail" aria-label="Shop departments"></nav>',()=>`id="category-rail" aria-label="Shop departments">${rail}</nav>`)
+ .replace('id="categories"></div>',()=>`id="categories">${categoryTiles}</div>`)
+ .replace('<div id="info-content"></div>',()=>'<div id="info-content"></div><template id="order-motion-template">'+motionIcon('success','success')+'</template>')
  .replace('Shopkeeper portal','Seller centre')
  .replace('<a href="https://github.com/Neurolink-X/swiftbasket-commerce" target="_blank" rel="noopener">GitHub</a>','')
  .replace('placeholder="Demo Customer"','placeholder="Full name"')
