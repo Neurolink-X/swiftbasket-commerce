@@ -1,3 +1,4 @@
+import {vendorDirectory,managementPage} from './vendor-directory';
 import {readPlatform,validatePlatform,industries,assertProductEnabled,productEnabled} from './platform';
 import { ApiError, text, integer, pin, productInput,assertCompleteListing, totals, assertTransition, fingerprint } from './domain';
 import type {DatabaseBinding} from './database';
@@ -35,6 +36,8 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
  if(path[1]==='warehouses'&&(path[0]==='seller'||path[0]==='admin')){const shopId=path[0]==='admin'?(mustAdmin(),text(url.searchParams.get('shopId'),'Merchant')):(await shop()).id;return warehouseOperations(db,shopId,user(),request,path.slice(2),body)}
  const settings=await readPlatform(db);
  const cartSnapshot=()=>all('SELECT c.quantity,p.*,s.name AS shop_name,s.status AS shop_status,s.pin AS shop_pin FROM carts c JOIN products p ON p.id=c.product_id JOIN shops s ON s.id=p.shop_id WHERE c.user_id=? ORDER BY p.id',user());
+ if(route==='vendors'&&method==='GET')return vendorDirectory(db,settings,url);
+ if(route==='seller/catalogue'&&method==='GET')return managementPage(db,url,'products',(await shop()).id);
  if(route==='platform'&&method==='GET')return {settings};
  if(route==='offers'&&method==='GET')return {offers:await all('SELECT code,amount,minimum FROM coupons WHERE active=1 ORDER BY minimum,code LIMIT 8')};
  if(route==='me'&&method==='GET')return {user:identity?{id:identity.userId,name:identity.displayName,email:identity.email,admin}:null,shop:identity?await one('SELECT * FROM shops WHERE owner_id=?',identity.userId):null,mode:'cod',database:'connected',settings,featurePolicy:{...featurePolicy,manualUpi:runtime.manualUpiEnabled===true}};
@@ -59,6 +62,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   const page=integer(Number(url.searchParams.get('page')||1),'Page',1,1000),limit=integer(Number(url.searchParams.get('limit')||24),'Limit',1,24);
   let where="p.status='approved' AND s.status='approved' AND p.category IN ("+settings.enabledCategories.map(()=>'?').join(',')+") AND p.mode IN ("+settings.shoppingModes.map(()=>'?').join(',')+")",args:any[]=[...settings.enabledCategories,...settings.shoppingModes];
   const barcode=url.searchParams.get('barcode');if(barcode!==null){if(!/^SB-[A-Z0-9-]{1,60}$/i.test(barcode))throw new ApiError(400,'Enter a SwiftBasket internal SKU starting SB-.');where+=' AND LOWER(p.id)=?';args.push(barcode.slice(3).toLowerCase())}
+  const vendor=url.searchParams.get('vendor');if(vendor){if(!/^[A-Za-z0-9_-]{1,100}$/.test(vendor))throw new ApiError(400,'Invalid vendor.');where+=' AND p.shop_id=? AND p.sample=0 AND s.sample=0';args.push(vendor)}
   if(query){where+=' AND (p.name LIKE ? ESCAPE \'\\\' OR p.category LIKE ? ESCAPE \'\\\' OR p.size LIKE ? ESCAPE \'\\\' OR p.description LIKE ? ESCAPE \'\\\' OR p.specifications LIKE ? ESCAPE \'\\\')';const like='%'+query.replace(/[\\%_]/g,'\\$&')+'%';args.push(like,like,like,like,like)}
   if(category&&category!=='All'){where+=' AND p.category=?';args.push(category)}if(['quick','shop'].includes(mode)){where+=' AND p.mode=?';args.push(mode)}
   const postal=url.searchParams.get('pin'),minPrice=url.searchParams.get('minPrice'),maxPrice=url.searchParams.get('maxPrice');
@@ -211,6 +215,8 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
  if(path[0]==='seller'&&path[1]==='fulfilments'&&path[2]&&method==='PUT'){const s=await shop();if(s.status!=='approved')throw new ApiError(403,'Shop is not approved.');const f=await one('SELECT * FROM fulfilments WHERE id=? AND shop_id=?',path[2],s.id);if(!f)throw new ApiError(404,'Fulfilment not found.');const status=text(body.status,'Status');if(status===f.status)return {ok:true,replayed:true,status};if(body.expectedStatus!==undefined&&body.expectedStatus!==f.status)throw new ApiError(409,'Order status changed. Refresh before confirming.');assertTransition(f.status,status);const order=await one('SELECT status,payment,payment_status FROM orders WHERE id=?',f.order_id);if(!order||order.status!=='placed')throw new ApiError(409,'Order is not ready for fulfilment.');if(status!=='cancelled'&&order.payment==='manual_upi'&&order.payment_status!=='verified')throw new ApiError(409,'UPI payment must be verified in the bank before accepting or shipping this order.');const r=await db.batch([stmt('UPDATE fulfilments SET status=?,updated_at=? WHERE id=? AND shop_id=? AND status=?',status,now(),f.id,s.id,f.status),audit('fulfilment.'+status,f.id)]);if(!r[0].meta.changes)throw new ApiError(409,'Order changed. Refresh to continue.');return {ok:true,status}}
  if(path[0]==='admin'){
   mustAdmin();
+  if(route==='admin/vendors'&&method==='GET')return managementPage(db,url,'shops');
+  if(route==='admin/order-list'&&method==='GET')return managementPage(db,url,'orders');
   if(route==='admin/platform'&&method==='GET')return {settings,industries};
   if(route==='admin/platform'&&method==='PUT'){
    const next=validatePlatform({...body,theme:body.theme??settings.theme,campaigns:body.campaigns??settings.campaigns,categoryImages:body.categoryImages??settings.categoryImages,clips:body.clips??settings.clips,heroImages:body.heroImages??settings.heroImages});for(const clip of next.clips||[]){if(!await one("SELECT p.id FROM products p JOIN shops s ON s.id=p.shop_id WHERE p.id=? AND p.sample=0 AND p.status='approved' AND s.status='approved'",clip.productId))throw new ApiError(400,'Video must reference a published real merchant product.')}const value=JSON.stringify({...next,version:next.version+1});

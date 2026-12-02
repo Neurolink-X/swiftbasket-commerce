@@ -1,6 +1,6 @@
 import {ApiError} from './domain';
 /** Only these public reads are independent of the signed-in identity. */
-export function publicRead(method:string,path:string[]){return method==='GET'&&((path.length===1&&['platform','offers','health','recommendations','product-clips','products'].includes(path[0]))||(path.length===2&&path[0]==='products'))}
+export function publicRead(method:string,path:string[]){return method==='GET'&&((path.length===1&&['platform','offers','health','recommendations','product-clips','vendors','products'].includes(path[0]))||(path.length===2&&path[0]==='products'))}
 export async function boundedJson(request:Request,limit=65536){
  const advertised=request.headers.get('content-length');if(advertised&&Number(advertised)>limit)throw new ApiError(413,'Request is too large.');
  if(!request.body)throw new ApiError(400,'Invalid JSON request.');
