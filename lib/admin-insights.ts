@@ -18,5 +18,5 @@ export async function adminCustomers(db:DatabaseBinding,url:URL){
  const page=integer(Number(url.searchParams.get('page')||1),'Page',1,10000),q=(url.searchParams.get('q')||'').trim().slice(0,100),args:any[]=[];
  let where='1=1';if(q){const like='%'+q.replace(/[\\%_]/g,'\\$&')+'%';where+=" AND (a.name LIKE ? ESCAPE '\\' OR a.email LIKE ? ESCAPE '\\')";args.push(like,like)}
  const rows=((await db.prepare("SELECT a.id,a.name,a.email,a.created_at,(SELECT COUNT(*) FROM orders o WHERE o.user_id=a.id AND o.status='placed' AND o.payment IN ('cod','manual_upi')) AS orders,(SELECT COUNT(*) FROM tickets t WHERE t.user_id=a.id AND t.status='open') AS open_tickets FROM accounts a WHERE "+where+" ORDER BY a.created_at DESC,a.id LIMIT 41 OFFSET ?").bind(...args,(page-1)*40).all()).results||[]) as any[];
- return {page,hasMore:rows.length>40,items:rows.slice(0,40).map(({email,...r})=>({...r,emailHint:String(email).replace(/^(.).+?(@.*)$/,'$1***$2')}))};
+ return {page,hasMore:rows.length>40,items:rows.slice(0,40).map(({email,...r})=>({...r,emailHint:String(email).replace(/^(.).*?(@.*)$/,'$1***$2')}))};
 }
