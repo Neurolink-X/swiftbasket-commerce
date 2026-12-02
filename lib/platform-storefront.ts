@@ -4,6 +4,8 @@ import {activeSectors,industries,sectorGroups,fairCategories,type PlatformSettin
 import {experienceFor} from './industry-experience';
 import {merchandising} from './sector-merchandising';
 import {homeHero,departmentVisual,shoppingActivities,campaignShelf,promotionWidgets} from './home-merchandising';
+import {storeFooter} from './store-footer';
+import {catalogueSchema} from './product-specifications';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
 
 import {currentTheme,themeCss} from './store-theme';
@@ -16,13 +18,14 @@ export function platformStorefront(settings:PlatformSettings){
  const featured=settings.mode==='selected'?fairCategories(settings,Math.min(6,settings.enabledCategories.length)):single?settings.enabledCategories.slice(0,6):['Fashion','Electronics','Beauty',...settings.enabledCategories].filter((c,i,a)=>settings.enabledCategories.includes(c)&&a.indexOf(c)===i).slice(0,3);
  const hero=homeHero(settings);
  const groups=sectorGroups(settings),sectorNav=groups.length>1?'<section class="sector-directory" aria-label="Shop by sector"><div class="section-head"><div><h2>Shop by sector</h2><p>Browse a department or shop everything in one basket.</p></div></div><div class="sector-directory-grid"><button type="button" data-sector="all" aria-pressed="true">'+motionIcon('all','tile',false)+'<strong>All sectors</strong></button>'+groups.map(g=>'<button type="button" data-sector="'+esc(g.key)+'" aria-pressed="false">'+motionIcon(motionKey(g.categories[0]),'tile',false)+'<strong>'+esc(g.label)+'</strong><small>'+g.categories.length+' collections</small></button>').join('')+'</div></section>':'';
+ const boxLinks=settings.enabledCategories.includes('Corrugated boxes')?'<section class="book-links"><a href="/box-studio">Design a box &amp; request quotes</a><a href="/shop/category/corrugated-boxes">Browse cartons</a><a href="/shopping-guide/corrugated-boxes">Box buying guide</a><a href="/account/rfqs">My quotations</a></section>':'';
  const bookLinks=settings.enabledCategories.includes('Books')?'<section class="book-links"><a href="/category/books">Book catalogue</a><a href="/shopping-guide/books">Book buying guide</a><a href="/seller">Sell books</a></section>':'';
  const collections=featured.map(c=>`<section class="department"><div class="section-head"><div><div class="eyebrow">EXPLORE THE COLLECTION</div><h2>${esc(c)}</h2><p>Browse current products and availability.</p></div><button class="text-button" data-category="${esc(c)}">Browse →</button></div><div class="collection-products" data-collection-products="${esc(c)}"><p>Discover the collection below.</p></div></section>`).join('');
  const guides=`<section class="industry-guide" aria-label="${esc(experience.guideTitle)}"><h2>${esc(experience.guideTitle)}</h2><div class="industry-guide-grid">${experience.guides.map(([title,body])=>`<article><strong>${esc(title)}</strong><p>${esc(body)}</p></article>`).join('')}</div></section>`;
- const links=merchandising(settings).map(t=>`<button class="merch-tile" data-category="${esc(t.category)}"${t.keyword?' data-keyword="'+esc(t.keyword)+'"':''}${t.genre?' data-book-genre="'+esc(t.genre)+'"':''}>${t.genre?motionIcon('bookstore','tile',false):departmentVisual(t.category,settings)}<strong>${esc(t.title)}</strong><small>${esc(t.description)}</small></button>`).join('');
+ const links=merchandising(settings).map(t=>`<button class="merch-tile" data-category="${esc(t.category)}"${t.keyword?' data-keyword="'+esc(t.keyword)+'"':''}${t.genre?' data-book-genre="'+esc(t.genre)+'"':''}${t.ply?' data-box-ply="'+esc(t.ply)+'"':''}>${t.genre?motionIcon('bookstore','tile',false):departmentVisual(t.category,settings)}<strong>${esc(t.title)}</strong><small>${esc(t.description)}</small></button>`).join('');
  const merch=`<section class="merchandising"><div class="section-head"><div><span class="eyebrow">FIND YOUR COLLECTION</span><h2>${settings.enabledCategories.length===1&&settings.enabledCategories[0]==='Books'?'Explore by genre':single?'Explore by product type':'Shop departments'}</h2></div></div><div class="merch-grid">${links}</div></section>`;
  const rail=['All',...settings.enabledCategories].map(c=>`<button data-category="${esc(c)}" class="${c==='All'?'active':''}" aria-pressed="${c==='All'}">${motionIcon(motionKey(c),'sector',false)}${esc(c==='All'?(single?'All products':'For you'):c)}</button>`).join('');
- const categoryTiles=settings.enabledCategories.map(c=>`<button class="category" data-category="${esc(c)}" aria-pressed="false">${motionIcon(motionKey(c),'tile',false)}${esc(c)}</button>`).join('');
+ const categoryTiles=settings.enabledCategories.map(c=>`<a class="category department-tile" href="/shop/category/${c.toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}" data-category="${esc(c)}">${departmentVisual(c,settings)}<strong>${esc(c)}</strong></a>`).join('');
  const heroMotion=motionIcon(settings.enabledCategories.length===1||single&&sectors.length===1?motionKey(settings.enabledCategories[0]):'discover','hero');
  const hideMode=(html:string,m:string)=>html.replace(new RegExp('(<button[^>]*data-mode="'+m+'"[^>]*)(>)','g'),'$1 hidden$2');
  let html=STORE_HTML.replace(/<title>.*?<\/title>/,`<title>${brand} — ${headline}</title>`)
@@ -58,15 +61,20 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('Cash on delivery for merchant products. Sample products are demo-only.','Sample products are demo-only. Payment options are confirmed at checkout.')
  .replace('</head>','<link rel="icon" href="/brand-icon.svg"></head>')
  .replace('Fresh essentials.<br>More possibilities.',headline)
+ .replace('<div class="banner-actions">','<div class="hero-promise"><span>Explore current collections</span><span>Shop at your pace</span></div><div class="banner-actions">')
  .replace('Explore groceries, fashion, electronics and beauty in one basket.',tagline)
  .replace('Search for milk, headphones, and everything in between',single?'Search '+brand:'Search products across departments')
  .replace('What’s on your list?',single?'Explore our collections':'Shop by department')
  .replace('THE GOOD STUFF, ALL TOGETHER',single?'OUR COLLECTIONS':'THE GOOD STUFF, ALL TOGETHER')
- .replace(/<section class="hero">[\s\S]*?<\/section>/,campaignShelf(settings)+sectorNav+promotionWidgets(settings)+'<section id="cart-reminder" class="cart-reminder" hidden aria-label="Saved basket"></section><section id="recently-viewed" class="recently-viewed department" hidden><div class="section-head"><div><h2>Still looking for these?</h2><p>Recently viewed on this device</p></div><button class="text-button" data-clear-recent>Clear history</button></div><div class="collection-products"></div></section>'+merch+bookLinks+'<section id="vendor-discovery" class="department" hidden><div class="section-head"><div><h2>Shop by seller</h2><p>Approved merchants in your active store.</p></div><button class="filter" id="vendor-next" hidden>More sellers</button></div><div class="vendor-grid"></div></section><section id="product-clips" class="department" data-configured="'+(settings.clips?.length||0)+'" hidden><div class="section-head"><div><h2>Watch & shop</h2><p>Product demonstrations from the store. Tap to play.</p></div></div><div class="clip-grid"></div></section>'+shoppingActivities(settings))
+ .replace(/<section class="hero">[\s\S]*?<\/section>/,campaignShelf(settings)+sectorNav+promotionWidgets(settings)+'<section id="cart-reminder" class="cart-reminder" hidden aria-label="Saved basket"></section><section id="recently-viewed" class="recently-viewed department" hidden><div class="section-head"><div><h2>Still looking for these?</h2><p>Recently viewed on this device</p></div><button class="text-button" data-clear-recent>Clear history</button></div><div class="collection-products"></div></section>' +merch+bookLinks+boxLinks+'<section id="vendor-discovery" class="department" hidden><div class="section-head"><div><h2>Shop by seller</h2><p>Approved merchants in your active store.</p></div><button class="filter" id="vendor-next" hidden>More sellers</button></div><div class="vendor-grid"></div></section><section id="product-clips" class="department" data-configured="'+(settings.clips?.length||0)+'" hidden><div class="section-head"><div><h2>Watch & shop</h2><p>Product demonstrations from the store. Tap to play.</p></div></div><div class="clip-grid"></div></section>'+shoppingActivities(settings))
  .replace(/<section class="promos">[\s\S]*?<\/section>/,'')
  .replace(/<section class="collection-sections"[\s\S]*?<section id="shelves">/,`<section class="collection-sections" aria-label="Shop by department">${collections}</section><section id="shelves">`)
  .replace(/<section class="closing-banner">[\s\S]*?<\/section>/,`<section class="closing-banner"><span>DISCOVER ${brand}</span><h2>${headline}</h2><p>${tagline}</p><div class="closing-mark">${esc(settings.brandName.charAt(0))}.</div></section>`)
- .replace('</head>',`<style>${themeCss(settings)}</style></head>`);
+ .replace('</head>',`<link rel="stylesheet" href="/store-navigation.css"><style>${themeCss(settings)}</style></head>`)
+ .replace(/<footer>[\s\S]*?<\/footer>/,()=>storeFooter(settings))
+ .replace('<button class="text-button" id="all-categories">Browse everything ＋</button>','<a class="text-button" id="all-categories" href="/departments">View all departments →</a>')
+ .replace('<a href="/account?tab=orders"><span>▤</span>Orders</a>','<a href="/account"><span>♙</span>Account</a>')
+ .replaceAll('href="/account?tab=addresses"','href="/account/addresses"');
  if(single||!(quick&&shop)){
   html=html.replace(/<div class="banner-actions">[\s\S]*?<\/div>/,`<div class="banner-actions"><button class="primary" id="shop-now">${esc(experience.cta)} →</button></div>`);
  }
@@ -81,5 +89,6 @@ export function platformStorefront(settings:PlatformSettings){
  if(!quick)html=hideMode(html,'quick');
  if(!shop)html=hideMode(html,'shop');
  if(!(quick&&shop))html=html.replace('<nav class="mode-nav"','<nav class="mode-nav" hidden');
- return html.replace('<script src="/store.js"></script>',()=>'<script defer src="/store.js"></script>'+(settings.promotions?.motion===false?'':'<script defer src="/store-motion.js"></script>')).replace('width=device-width,initial-scale=1','width=device-width,initial-scale=1,viewport-fit=cover');
+ const schema=JSON.stringify(catalogueSchema(settings.enabledCategories,settings.shoppingModes)).replace(/</g,'\\u003c');
+ return html.replace('<script src="/store.js"></script>',()=>'<script type="application/json" id="catalogue-schema">'+schema+'</script>'+'<script defer src="/store.js"></script>'+(settings.promotions?.motion===false?'':'<script defer src="/store-motion.js"></script>')).replace('width=device-width,initial-scale=1','width=device-width,initial-scale=1,viewport-fit=cover');
 }

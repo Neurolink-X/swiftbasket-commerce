@@ -1,3 +1,4 @@
+export const sampleBoxSpecs:Record<number,Record<string,string>> = {"41":{"length":"30","width":"20","height":"15","ply":"3","material":"Illustrative kraft board","pack":"1","dimensionBasis":"Internal dimensions"},"42":{"length":"40","width":"30","height":"25","ply":"5","material":"Illustrative kraft board","pack":"1","dimensionBasis":"Internal dimensions"}};
 export const seedProducts = [
   {
     "id": 1,
@@ -479,4 +480,31 @@ export const seedProducts = [
     "rating": 0,
     "mode": "shop"
   }
+,
+{"id":41,"name":"3-ply shipping carton","category":"Corrugated boxes","size":"30 × 20 × 15 cm","price":45,"mrp":45,"image":"/sample-art/packaging.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":42,"name":"5-ply shipping carton","category":"Corrugated boxes","size":"40 × 30 × 25 cm","price":95,"mrp":95,"image":"/sample-art/packaging.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":43,"name":"Kraft packing paper","category":"Packaging supplies","size":"Illustrative roll","price":199,"mrp":199,"image":"/sample-art/packaging.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":44,"name":"Paper shipping tape","category":"Packaging supplies","size":"Illustrative pack","price":149,"mrp":149,"image":"/sample-art/packaging.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":45,"name":"Paper serving plates","category":"Disposable plates","size":"Pack of 25","price":99,"mrp":99,"image":"/sample-art/packaging.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":46,"name":"Bagasse serving plates","category":"Disposable plates","size":"Pack of 25","price":149,"mrp":149,"image":"/sample-art/packaging.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":47,"name":"Birthday gift box","category":"Gifts","size":"Illustrative set","price":499,"mrp":499,"image":"/sample-art/gifts.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":48,"name":"Everyday gift hamper","category":"Gifts","size":"Illustrative set","price":699,"mrp":699,"image":"/sample-art/gifts.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":49,"name":"Custom message keepsake","category":"Personalised gifts","size":"Sample design","price":299,"mrp":299,"image":"/sample-art/gifts.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":50,"name":"Personalised photo gift","category":"Personalised gifts","size":"Sample design","price":399,"mrp":399,"image":"/sample-art/gifts.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":51,"name":"Decorative ring","category":"Jewellery","size":"Illustrative fashion accessory","price":299,"mrp":299,"image":"/sample-art/jewellery.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":52,"name":"Decorative necklace","category":"Jewellery","size":"Illustrative fashion accessory","price":499,"mrp":499,"image":"/sample-art/jewellery.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":53,"name":"Everyday watch strap","category":"Watches & accessories","size":"Sample accessory","price":249,"mrp":249,"image":"/sample-art/jewellery.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":54,"name":"Classic wristwatch","category":"Watches & accessories","size":"Sample design","price":599,"mrp":599,"image":"/sample-art/jewellery.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":55,"name":"Everyday walking shoes","category":"Footwear","size":"Sample UK 8","price":899,"mrp":899,"image":"/sample-art/fashion.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":56,"name":"Casual slip-on shoes","category":"Footwear","size":"Sample UK 7","price":699,"mrp":699,"image":"/sample-art/fashion.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":57,"name":"Everyday carry tote","category":"Bags & accessories","size":"Sample design","price":399,"mrp":399,"image":"/sample-art/travel.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":58,"name":"Compact day bag","category":"Bags & accessories","size":"Sample design","price":699,"mrp":699,"image":"/sample-art/travel.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":59,"name":"Occasion bouquet","category":"Flowers & occasions","size":"Illustrative arrangement","price":399,"mrp":399,"image":"/sample-art/gifts.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":60,"name":"Decorative flower basket","category":"Flowers & occasions","size":"Illustrative arrangement","price":599,"mrp":599,"image":"/sample-art/gifts.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":61,"name":"Ruled notebook set","category":"Stationery & craft","size":"Sample set of 3","price":199,"mrp":199,"image":"/sample-art/books.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":62,"name":"Drawing supplies kit","category":"Stationery & craft","size":"Illustrative set","price":299,"mrp":299,"image":"/sample-art/books.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":63,"name":"Pet feeding bowl","category":"Pet supplies","size":"Sample medium size","price":249,"mrp":249,"image":"/sample-art/pets.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":64,"name":"Pet play accessory","category":"Pet supplies","size":"Illustrative item","price":199,"mrp":199,"image":"/sample-art/pets.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":65,"name":"Fiction paperback example","category":"Books","size":"Illustrative edition","price":249,"mrp":249,"image":"/sample-art/books.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"},
+{"id":66,"name":"Non-fiction hardcover example","category":"Books","size":"Illustrative edition","price":399,"mrp":399,"image":"/sample-art/books.svg","badge":"SAMPLE PRODUCT","rating":0,"mode":"shop"}
 ];
