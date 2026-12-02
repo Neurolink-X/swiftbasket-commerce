@@ -66,3 +66,5 @@ test('Postgres published-price trigger captures approved price and financial tab
 test('listing reports table is private on PostgreSQL',async()=>{await p.exec('SET ROLE authenticated');try{await assert.rejects(()=>p.query('SELECT * FROM swiftbasket.listing_reports'))}finally{await p.exec('RESET ROLE')}});
 
 test('refund ledger is private to server database role',async()=>{await p.exec('SET ROLE authenticated');try{await assert.rejects(()=>p.query('SELECT * FROM swiftbasket.order_refund_records'))}finally{await p.exec('RESET ROLE')}});
+
+test('shipment refunds and component reservations are private',async()=>{await p.exec('SET ROLE authenticated');try{for(const table of ['shipment_refund_records','bundle_components','bundle_reservations'])await assert.rejects(()=>p.query('SELECT * FROM swiftbasket.'+table))}finally{await p.exec('RESET ROLE')}});

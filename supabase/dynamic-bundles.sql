@@ -81,6 +81,7 @@ BEGIN
   UPDATE products SET stock=stock+COALESCE((SELECT SUM(oi.quantity) FROM order_items oi WHERE oi.product_id=products.id AND oi.fulfilment_id=NEW.id),0),version=version+1 WHERE id IN (SELECT product_id FROM order_items WHERE fulfilment_id=NEW.id) AND NOT EXISTS(SELECT 1 FROM bundle_components WHERE bundle_id=products.id);
   UPDATE products p SET stock=p.stock+a.qty,version=p.version+1 FROM (SELECT br.component_id,SUM(br.quantity) AS qty FROM bundle_reservations br JOIN order_items oi ON oi.id=br.order_item_id WHERE oi.fulfilment_id=NEW.id GROUP BY br.component_id) a WHERE p.id=a.component_id;
   UPDATE warehouse_stock ws SET quantity=ws.quantity+a.qty FROM (SELECT wa.warehouse_id,wa.product_id,SUM(wa.quantity) AS qty FROM warehouse_allocations wa JOIN order_items oi ON oi.id=wa.order_item_id WHERE oi.fulfilment_id=NEW.id GROUP BY wa.warehouse_id,wa.product_id) a WHERE ws.warehouse_id=a.warehouse_id AND ws.product_id=a.product_id;
+  UPDATE products SET version=version+1 WHERE id IN (SELECT product_id FROM order_items WHERE fulfilment_id=NEW.id) AND id IN (SELECT component_id FROM bundle_components);
   UPDATE orders SET payment_status='refund_required' WHERE id=NEW.order_id AND payment='manual_upi' AND payment_status='verified';
   UPDATE orders SET payment_status='cancelled' WHERE id=NEW.order_id AND payment='manual_upi' AND payment_status IN ('pending','rejected');
  END IF;

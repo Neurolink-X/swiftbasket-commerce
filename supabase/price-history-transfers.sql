@@ -23,4 +23,8 @@ REVOKE EXECUTE ON FUNCTION swiftbasket.capture_published_price() FROM PUBLIC,ano
 CREATE TABLE IF NOT EXISTS order_refund_records(order_id TEXT PRIMARY KEY REFERENCES orders(id),amount BIGINT NOT NULL CHECK(amount>0),reference TEXT NOT NULL UNIQUE,note TEXT NOT NULL,recorded_by TEXT NOT NULL REFERENCES accounts(id),recorded_at TEXT NOT NULL);
 ALTER TABLE order_refund_records ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON order_refund_records FROM PUBLIC,anon,authenticated;
+CREATE TABLE IF NOT EXISTS shipment_refund_records(fulfilment_id text PRIMARY KEY REFERENCES fulfilments(id),order_id text NOT NULL REFERENCES orders(id),amount bigint NOT NULL CHECK(amount>=0),reference text NOT NULL UNIQUE,note text NOT NULL,recorded_by text NOT NULL REFERENCES accounts(id),recorded_at text NOT NULL);
+CREATE INDEX IF NOT EXISTS shipment_refunds_order_idx ON shipment_refund_records(order_id);
+ALTER TABLE shipment_refund_records ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON shipment_refund_records FROM PUBLIC,anon,authenticated;
 RESET search_path;

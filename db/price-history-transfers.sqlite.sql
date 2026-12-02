@@ -7,3 +7,6 @@ CREATE TRIGGER IF NOT EXISTS price_history_insert AFTER INSERT ON products WHEN 
 CREATE TRIGGER IF NOT EXISTS price_history_update AFTER UPDATE ON products WHEN NEW.sample=0 AND NEW.status='approved' AND (OLD.status!='approved' OR OLD.price!=NEW.price) BEGIN INSERT OR IGNORE INTO product_price_history VALUES(NEW.id,NEW.version,NEW.price,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
 
 CREATE TABLE IF NOT EXISTS order_refund_records(order_id TEXT PRIMARY KEY REFERENCES orders(id),amount BIGINT NOT NULL CHECK(amount>0),reference TEXT NOT NULL UNIQUE,note TEXT NOT NULL,recorded_by TEXT NOT NULL REFERENCES accounts(id),recorded_at TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS shipment_refund_records(fulfilment_id text PRIMARY KEY REFERENCES fulfilments(id),order_id text NOT NULL REFERENCES orders(id),amount bigint NOT NULL CHECK(amount>=0),reference text NOT NULL UNIQUE,note text NOT NULL,recorded_by text NOT NULL REFERENCES accounts(id),recorded_at text NOT NULL);
+CREATE INDEX IF NOT EXISTS shipment_refunds_order_idx ON shipment_refund_records(order_id);
