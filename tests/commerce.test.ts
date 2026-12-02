@@ -45,3 +45,26 @@ test('only owner can configure industries; disabled categories fail closed witho
 test('packaging industry supports new products and reversible service selection',async()=>{const initial=(await call('platform')).settings;await denied(()=>call('admin/platform','PUT',{...initial,enabledCategories:[]}),400);await denied(()=>call('admin/platform','PUT',{...initial,shoppingModes:[]}),400);await denied(()=>call('admin/platform','PUT',{...initial,accent:'red;display:none'}),400);await denied(()=>call('admin/platform','PUT',{...initial,mode:'single',industry:'fashion',enabledCategories:['Beauty']}),400);await registerAndApprove();const configured=await call('admin/platform','PUT',{...initial,mode:'single',industry:'packaging',enabledCategories:['Corrugated boxes','Packaging supplies','Disposable plates'],shoppingModes:['shop']});await denied(()=>product(),409);await product(seller,{name:'Five ply corrugated box',category:'Corrugated boxes',mode:'shop',size:'30 × 20 × 15 cm · 5 ply'});assert.equal((await call('products')).total,1);await call('admin/platform','PUT',{...initial,version:configured.settings.version,enabledCategories:[...initial.enabledCategories,'Corrugated boxes']});assert.equal((await call('products')).total,1)});
 
 test('dedicated storefront branding is escaped and unrelated department sections are removed',async()=>{const settings=(await call('platform')).settings;const html=platformStorefront({...settings,mode:'single',industry:'packaging',brandName:'Box <script>alert(1)</script>',headline:'Custom boxes',tagline:'Packaging for shops',enabledCategories:['Corrugated boxes'],shoppingModes:['shop']});assert.ok(!html.includes('<script>alert(1)</script>'));assert.ok(html.includes('Box &lt;script&gt;'));assert.ok(html.includes('data-collection-products="Corrugated boxes"'));assert.ok(!html.includes('data-collection-products="Fashion"'));assert.ok(html.includes('<title>Box &lt;script&gt;alert(1)&lt;/script&gt; — Custom boxes</title>'))});
+
+
+test('gifts and jewellery can be published as dedicated stores and switched back without deleting inventory',async()=>{
+ const initial=(await call('platform')).settings;await registerAndApprove();
+ let next=(await call('admin/platform','PUT',{...initial,mode:'single',industry:'gifts',brandName:'Gift Atelier',enabledCategories:['Gifts','Personalised gifts'],shoppingModes:['shop']})).settings;
+ await product(seller,{name:'Gift box',category:'Gifts',mode:'shop',size:'1 box'});
+ await denied(()=>product(seller,{name:'Silver ring',category:'Jewellery',mode:'shop'}),409);
+ assert.equal((await call('products')).total,1);
+ next=(await call('admin/platform','PUT',{...next,industry:'jewellery',brandName:'Fine Jewellery',enabledCategories:['Jewellery','Watches & accessories'],shoppingModes:['shop']})).settings;
+ assert.equal((await call('products')).total,0);
+ await product(seller,{name:'Silver ring',category:'Jewellery',mode:'shop',size:'Size 12'});
+ assert.equal((await call('products')).total,1);
+ const html=platformStorefront(next);
+ assert.ok(html.includes('data-industry="jewellery"'));
+ assert.ok(html.includes('About Fine Jewellery'));
+ assert.ok(html.includes('id="shop-now"'));
+ assert.ok(html.includes('class="mode-nav" hidden'));
+ assert.ok(!html.includes('data-collection-products="Gifts"'));
+ assert.ok(!html.includes('Fresh essentials.<br>More possibilities.'));
+ await call('admin/platform','PUT',{...next,mode:'multi',enabledCategories:['Gifts','Jewellery'],shoppingModes:['shop']});
+ assert.equal((await call('products')).total,2);
+ assert.equal(scalar('SELECT COUNT(*) n FROM products'),2);
+});

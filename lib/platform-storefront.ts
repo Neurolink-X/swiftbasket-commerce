@@ -1,28 +1,50 @@
 import {STORE_HTML} from './storefront';
 import type {PlatformSettings} from './platform';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
+const icons:Record<string,string>={'Fashion':'👕','Groceries':'🥑','Dairy & breakfast':'🥛','Snacks & drinks':'🍿','Electronics':'🎧','Mobiles & accessories':'📱','Appliances':'☕','Beauty':'🧴','Home & living':'🏡','Corrugated boxes':'📦','Packaging supplies':'🧰','Disposable plates':'🍽️','Gifts':'🎁','Personalised gifts':'💌','Flowers & occasions':'💐','Jewellery':'💎','Watches & accessories':'⌚','Footwear':'👟','Bags & accessories':'👜','Travel & more':'🎒','Sports & fitness':'🏸','Books & toys':'📚','Stationery & craft':'✏️','Pet supplies':'🐾'};
+/** Darken a custom colour until white labels meet WCAG AA contrast. */
+export function actionAccent(hex:string){
+ const channels=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+ const luminance=(rgb:number[])=>rgb.reduce((sum,x,i)=>{const s=x/255;return sum+[.2126,.7152,.0722][i]*(s<=.04045?s/12.92:((s+.055)/1.055)**2.4)},0);
+ while(luminance(channels)>(1.05/4.5-.05))for(let i=0;i<3;i++)channels[i]=Math.floor(channels[i]*.9);
+ return '#'+channels.map(x=>x.toString(16).padStart(2,'0')).join('');
+}
 export function platformStorefront(settings:PlatformSettings){
  const brand=esc(settings.brandName),headline=esc(settings.headline),tagline=esc(settings.tagline);
- const featured=settings.mode==='multi'?['Fashion','Electronics','Beauty',...settings.enabledCategories].filter((c,i,a)=>settings.enabledCategories.includes(c)&&a.indexOf(c)===i).slice(0,3):settings.enabledCategories.slice(0,3);
- const icons:Record<string,string>={'Fashion':'👕','Groceries':'🥑','Dairy & breakfast':'🥛','Snacks & drinks':'🍿','Electronics':'🎧','Mobiles & accessories':'📱','Appliances':'☕','Beauty':'🧴','Home & living':'🏡','Corrugated boxes':'📦','Packaging supplies':'🧰','Disposable plates':'🍽️'};
+ const single=settings.mode==='single',quick=settings.shoppingModes.includes('quick'),shop=settings.shoppingModes.includes('shop');
+ const featured=(single?settings.enabledCategories:['Fashion','Electronics','Beauty',...settings.enabledCategories].filter((c,i,a)=>settings.enabledCategories.includes(c)&&a.indexOf(c)===i)).slice(0,3);
  const tiles=settings.enabledCategories.slice(0,4).map(c=>'<span>'+esc(icons[c]||'🛍️')+'</span>').join('');
- const collections=featured.map(c=>`<section class="department"><div class="section-head"><div><div class="eyebrow">EXPLORE THE COLLECTION</div><h2>${esc(c)}</h2><p>Browse current products and availability.</p></div><button class="text-button" data-category="${esc(c)}">Browse →</button></div><div class="collection-products" data-collection-products="${esc(c)}"><p>Loading this collection…</p></div></section>`).join('');
- return STORE_HTML.replace(/<title>.*?<\/title>/,`<title>${brand} — ${headline}</title>`)
+ const collections=featured.map(c=>`<section class="department"><div class="section-head"><div><div class="eyebrow">EXPLORE THE COLLECTION</div><h2>${esc(c)}</h2><p>Browse current products and availability.</p></div><button class="text-button" data-category="${esc(c)}">Browse →</button></div><div class="collection-products" data-collection-products="${esc(c)}"><p>Discover the collection below.</p></div></section>`).join('');
+ const hideMode=(html:string,m:string)=>html.replace(new RegExp('(<button[^>]*data-mode="'+m+'"[^>]*)(>)','g'),'$1 hidden$2');
+ let html=STORE_HTML.replace(/<title>.*?<\/title>/,`<title>${brand} — ${headline}</title>`)
  .replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${tagline}">`)
  .replace(/<meta name="theme-color" content="[^"]*">/,`<meta name="theme-color" content="${settings.accent}">`)
+ .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single?settings.industry:'multi'}">`)
+ .replace(/<div class="announcement">[\s\S]*?<\/div>/,`<div class="announcement">${brand} <span>Availability and delivery confirmed at checkout</span></div>`)
  .replace(/<div class="banner-tiles"[\s\S]*?<\/div>/,'<div class="banner-tiles" aria-hidden="true">'+tiles+'</div>')
- .replace(/<section class="benefit-strip">[\s\S]*?<\/section>/,'<section class="platform-intro"><strong>'+brand+'</strong><p>'+tagline+'</p><small>Current stock · Server-checked totals · COD and manually verified UPI</small></section>')
+ .replace(/<section class="benefit-strip">[\s\S]*?<\/section>/,'<section class="platform-intro"><strong>Shop with clarity</strong><p>Current stock · Server-checked totals · Available payment methods at checkout</p></section>')
  .replace('<span class="logo-icon">s<span>', '<span class="logo-icon">'+esc(settings.brandName.charAt(0))+'<span>')
- .replace('<div class="closing-mark">s.</div>', '<div class="closing-mark">'+esc(settings.brandName.charAt(0))+'.</div>')
  .replace('aria-label="SwiftBasket home"',`aria-label="${brand} home"`)
  .replace('swiftbasket<span class="logo-dot">',`${brand}<span class="logo-dot">`)
  .replace('>swiftbasket.</a>',`>${brand}</a>`)
  .replace('© 2026 SwiftBasket',`© 2026 ${brand}`)
+ .replace('About SwiftBasket',`About ${brand}`)
+ .replace('For the little things that make your day.',tagline)
+ .replace('EVERYDAY SHOPPING, YOUR WAY',single?'THE '+brand+' COLLECTION':'SHOP YOUR WAY')
  .replace('Fresh essentials.<br>More possibilities.',headline)
  .replace('Explore groceries, fashion, electronics and beauty in one basket.',tagline)
+ .replace('Search for milk, headphones, and everything in between',single?'Search '+brand:'Search products across departments')
+ .replace('What’s on your list?',single?'Explore our collections':'Shop by department')
  .replace(/<section class="hero">[\s\S]*?<\/section>/,'')
- .replace(/<section class="promos">[\s\S]*?<\/section>/,`<section class="platform-intro"><strong>${settings.mode==='single'?'A dedicated '+esc(settings.industry)+' store':'Your marketplace, all together'}</strong><p>${tagline}</p></section>`)
+ .replace(/<section class="promos">[\s\S]*?<\/section>/,'')
  .replace(/<section class="collection-sections"[\s\S]*?<section id="shelves">/,`<section class="collection-sections" aria-label="Shop by department">${collections}</section><section id="shelves">`)
- .replace('Fresh groceries for right now. Great finds for what’s next.',tagline)
- .replace('</head>',`<style>:root{--brand-accent:${settings.accent}}</style></head>`);
+ .replace(/<section class="closing-banner">[\s\S]*?<\/section>/,`<section class="closing-banner"><span>DISCOVER ${brand}</span><h2>${headline}</h2><p>${tagline}</p><div class="closing-mark">${esc(settings.brandName.charAt(0))}.</div></section>`)
+ .replace('</head>',`<style>:root{--brand-accent:${actionAccent(settings.accent)};--store-tint:${settings.accent};--green:var(--brand-accent)}</style></head>`);
+ if(single||!(quick&&shop)){
+  html=html.replace(/<div class="banner-actions">[\s\S]*?<\/div>/,'<div class="banner-actions"><button class="primary" id="shop-now">Explore the collection →</button></div>');
+ }
+ if(!quick)html=hideMode(html,'quick');
+ if(!shop)html=hideMode(html,'shop');
+ if(!(quick&&shop))html=html.replace('<nav class="mode-nav"','<nav class="mode-nav" hidden');
+ return html;
 }
