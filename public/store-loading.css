@@ -18,3 +18,5 @@ button:active:not(:disabled),a:active{opacity:.76}
 /* Prevent skeletons from extending beyond compact horizontal collections. */
 .collection-products>.sb-skeleton-card{flex:0 0 min(46%,180px);width:min(46%,180px)}
 #checkout-dialog select:disabled{opacity:.65;cursor:progress}
+
+.sb-link-pending{width:14px;height:14px;flex-shrink:0;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;margin-left:auto}@media(prefers-reduced-motion:reduce){.sb-link-pending{animation:none;border-right-color:currentColor}}
