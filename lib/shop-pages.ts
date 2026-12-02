@@ -6,6 +6,7 @@ const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 export function resolveShopScope(settings:PlatformSettings,kind:string,slug:string){
  if(kind==='category'){const c=settings.enabledCategories.find(c=>categorySlug(c)===slug);return c?{kind,slug,title:c,category:c,sector:'all',mode:'all',categories:[c]}:null}
  if(kind==='sector'){const g=sectorGroups(settings).find(g=>g.key===slug);return g?{kind,slug,title:g.label,category:'All',sector:g.key,mode:'all',categories:g.categories}:null}
+ if(kind==='mode'&&slug==='all')return {kind,slug,title:'All products',category:'All',sector:'all',mode:'all',categories:settings.enabledCategories};
  if(kind==='mode'&&(slug==='quick'||slug==='shop')&&settings.shoppingModes.includes(slug))return {kind,slug,title:slug==='quick'?'Quick essentials':'Marketplace',category:'All',sector:'all',mode:slug,categories:settings.enabledCategories};
  return null;
 }

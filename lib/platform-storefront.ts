@@ -4,6 +4,7 @@ import {activeSectors,industries,sectorGroups,fairCategories,type PlatformSettin
 import {experienceFor} from './industry-experience';
 import {merchandising} from './sector-merchandising';
 import {homeHero,departmentVisual,shoppingActivities,campaignShelf,promotionWidgets} from './home-merchandising';
+import {storeFooter} from './store-footer';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
 
 import {currentTheme,themeCss} from './store-theme';
@@ -22,7 +23,7 @@ export function platformStorefront(settings:PlatformSettings){
  const links=merchandising(settings).map(t=>`<button class="merch-tile" data-category="${esc(t.category)}"${t.keyword?' data-keyword="'+esc(t.keyword)+'"':''}${t.genre?' data-book-genre="'+esc(t.genre)+'"':''}>${t.genre?motionIcon('bookstore','tile',false):departmentVisual(t.category,settings)}<strong>${esc(t.title)}</strong><small>${esc(t.description)}</small></button>`).join('');
  const merch=`<section class="merchandising"><div class="section-head"><div><span class="eyebrow">FIND YOUR COLLECTION</span><h2>${settings.enabledCategories.length===1&&settings.enabledCategories[0]==='Books'?'Explore by genre':single?'Explore by product type':'Shop departments'}</h2></div></div><div class="merch-grid">${links}</div></section>`;
  const rail=['All',...settings.enabledCategories].map(c=>`<button data-category="${esc(c)}" class="${c==='All'?'active':''}" aria-pressed="${c==='All'}">${motionIcon(motionKey(c),'sector',false)}${esc(c==='All'?(single?'All products':'For you'):c)}</button>`).join('');
- const categoryTiles=settings.enabledCategories.map(c=>`<button class="category" data-category="${esc(c)}" aria-pressed="false">${motionIcon(motionKey(c),'tile',false)}${esc(c)}</button>`).join('');
+ const categoryTiles=settings.enabledCategories.map(c=>`<a class="category department-tile" href="/shop/category/${c.toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}" data-category="${esc(c)}">${departmentVisual(c,settings)}<strong>${esc(c)}</strong></a>`).join('');
  const heroMotion=motionIcon(settings.enabledCategories.length===1||single&&sectors.length===1?motionKey(settings.enabledCategories[0]):'discover','hero');
  const hideMode=(html:string,m:string)=>html.replace(new RegExp('(<button[^>]*data-mode="'+m+'"[^>]*)(>)','g'),'$1 hidden$2');
  let html=STORE_HTML.replace(/<title>.*?<\/title>/,`<title>${brand} — ${headline}</title>`)
@@ -67,7 +68,10 @@ export function platformStorefront(settings:PlatformSettings){
  .replace(/<section class="promos">[\s\S]*?<\/section>/,'')
  .replace(/<section class="collection-sections"[\s\S]*?<section id="shelves">/,`<section class="collection-sections" aria-label="Shop by department">${collections}</section><section id="shelves">`)
  .replace(/<section class="closing-banner">[\s\S]*?<\/section>/,`<section class="closing-banner"><span>DISCOVER ${brand}</span><h2>${headline}</h2><p>${tagline}</p><div class="closing-mark">${esc(settings.brandName.charAt(0))}.</div></section>`)
- .replace('</head>',`<style>${themeCss(settings)}</style></head>`);
+ .replace('</head>',`<link rel="stylesheet" href="/store-navigation.css"><style>${themeCss(settings)}</style></head>`)
+ .replace(/<footer>[\s\S]*?<\/footer>/,()=>storeFooter(settings))
+ .replace('<button class="text-button" id="all-categories">Browse everything ＋</button>','<a class="text-button" id="all-categories" href="/departments">View all departments →</a>')
+ .replace('<a href="/account?tab=orders"><span>▤</span>Orders</a>','<a href="/account"><span>♙</span>Account</a>');
  if(single||!(quick&&shop)){
   html=html.replace(/<div class="banner-actions">[\s\S]*?<\/div>/,`<div class="banner-actions"><button class="primary" id="shop-now">${esc(experience.cta)} →</button></div>`);
  }

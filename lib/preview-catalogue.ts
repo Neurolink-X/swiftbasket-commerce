@@ -5,7 +5,7 @@ export function previewCatalogue(request:Request,path:string[]){
  const url=new URL(request.url),products=seedProducts.map(p=>({...p,id:'sample-'+p.id,price:p.price*100,mrp:p.mrp*100,stock:50,sample:1,status:'approved',description:'Read-only preview product. No real order or payment is available before database setup.',shop_name:'Sample catalogue',rating:null,review_count:0}));
  if(path.join('/')==='vendors')return {items:[],page:1,hasMore:false,setupPending:true};
  if(path.join('/')==='product-clips')return {items:[],setupPending:true};
- if(path.join('/')==='recommendations')return {items:[],setupPending:true};
+ if(path.join('/')==='recommendations'){if(url.searchParams.get('sample')!=='true')return {items:[],setupPending:true};const category=url.searchParams.get('category'),exclude=new Set((url.searchParams.get('exclude')||'').split(','));return {items:products.filter(p=>productEnabled(defaultPlatform,p)&&p.category===category&&!exclude.has(p.id)).slice(0,6),setupPending:true}}
  if(path.join('/')==='offers')return {offers:[],setupPending:true};
  if(path.join('/')==='platform')return {settings:defaultPlatform,setupPending:true};
  if(path.join('/')==='me')return {user:null,shop:null,database:'not_configured',setupPending:true,mode:'preview',settings:defaultPlatform};
