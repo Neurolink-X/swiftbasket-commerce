@@ -58,6 +58,7 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('Cash on delivery for merchant products. Sample products are demo-only.','Sample products are demo-only. Payment options are confirmed at checkout.')
  .replace('</head>','<link rel="icon" href="/brand-icon.svg"></head>')
  .replace('Fresh essentials.<br>More possibilities.',headline)
+ .replace('<div class="banner-actions">','<div class="hero-promise"><span>Explore current collections</span><span>Shop at your pace</span></div><div class="banner-actions">')
  .replace('Explore groceries, fashion, electronics and beauty in one basket.',tagline)
  .replace('Search for milk, headphones, and everything in between',single?'Search '+brand:'Search products across departments')
  .replace('What’s on your list?',single?'Explore our collections':'Shop by department')
