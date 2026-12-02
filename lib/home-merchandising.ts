@@ -2,7 +2,7 @@ import {motionIcon,motionKey} from './motion-icons';
 import {defaultPromotions} from './promotions';
 import {activeCampaigns} from './home-campaigns';
 import {seedProducts} from './seed-products';
-import {activeSectors,industries,type PlatformSettings} from './platform';
+import {activeSectors,industries,fairCategories,type PlatformSettings} from './platform';
 import {sectorArt} from './sector-art';
 import {categoryPath} from './seo';
 const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -14,7 +14,7 @@ export function departmentVisual(c:string,s:PlatformSettings){const k=activeSect
 export function homeHero(s:PlatformSettings){const sectors=activeSectors(s),key=s.mode==='multi'?'multi':sectors.length===1?sectors[0]:undefined,custom=key?s.heroImages?.[key]:undefined;
  if(custom)return '<div class="hero-media">'+photo(custom,s.brandName+' collection',960,640,true)+'</div>';
  if(key&&key!=='multi'){const c=s.enabledCategories.find(c=>categoryPhoto(c,s));return c?'<div class="hero-media">'+photo(categoryPhoto(c,s),c+' shopping inspiration',960,640,true)+'</div>':'<div class="hero-media hero-illustration">'+sectorArt(key)+'</div>'}
- const chosen=[...new Set(['Groceries','Fashion','Electronics','Beauty',...s.enabledCategories])].filter(c=>s.enabledCategories.includes(c)).slice(0,3);return '<div class="hero-mosaic">'+chosen.map((c,i)=>'<a href="'+categoryPath(c)+'" aria-label="Browse '+esc(c)+'">'+(categoryPhoto(c,s)?photo(categoryPhoto(c,s),c+' shopping inspiration',640,480,i===0):departmentVisual(c,s))+'<span>'+esc(c)+'</span></a>').join('')+'</div>';
+ const chosen=s.mode==='selected'?fairCategories(s,3):[...new Set(['Groceries','Fashion','Electronics','Beauty',...s.enabledCategories])].filter(c=>s.enabledCategories.includes(c)).slice(0,3);return '<div class="hero-mosaic">'+chosen.map((c,i)=>'<a href="'+categoryPath(c)+'" aria-label="Browse '+esc(c)+'">'+(categoryPhoto(c,s)?photo(categoryPhoto(c,s),c+' shopping inspiration',640,480,i===0):departmentVisual(c,s))+'<span>'+esc(c)+'</span></a>').join('')+'</div>';
 }
 export function shoppingActivities(s:PlatformSettings){const quick=s.shoppingModes.includes('quick'),shop=s.shoppingModes.includes('shop'),trade=s.enabledCategories.some(c=>['Corrugated boxes','Packaging supplies','Disposable plates'].includes(c));
  const actions=[...(quick?[['location','Set delivery PIN','Find local essentials']]:[]),...(shop?[['shop','Explore marketplace','Browse categories and sellers']]:[]),['repeat','Buy again','Your previous purchases'],['orders','Track orders','Delivery and payment status'],...(trade?[['rfq','Trade quotations','Request bulk pricing']]:[]),['help','Help & support','Get shopping assistance']];

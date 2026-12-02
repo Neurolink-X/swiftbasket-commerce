@@ -28,6 +28,9 @@ export function activeSectors(s:PlatformSettings):Sector[]{
  if(s.mode==='selected')return (s.selectedSectors||[]).filter(k=>industries[k].categories.some(c=>s.enabledCategories.includes(c)));
  return sectorKeys.filter(k=>industries[k].categories.some(c=>s.enabledCategories.includes(c)));
 }
+/** Active groups share categories without duplicating catalogue rows. */
+export function sectorGroups(s:PlatformSettings){return activeSectors(s).map(key=>({key,label:industries[key].label,categories:industries[key].categories.filter(c=>s.enabledCategories.includes(c))})).filter(g=>g.categories.length)}
+export function fairCategories(s:PlatformSettings,limit:number){const groups=sectorGroups(s),out:string[]=[];for(let i=0;i<Math.max(0,...groups.map(g=>g.categories.length));i++)for(const g of groups){const c=g.categories[i];if(c&&!out.includes(c))out.push(c)}return [...new Set([...out,...s.enabledCategories])].slice(0,limit)}
 export function scopedDefaults(sectors:Sector[],chosen?:string[]):Partial<PlatformSettings>{
  const selectedSectors=[...new Set(sectors)],allowed=sectorCategories(selectedSectors),enabledCategories=chosen?chosen.filter(c=>allowed.includes(c)):selectedSectors.length===1&&selectedSectors[0]==='books'?['Books']:allowed;
  const active=selectedSectors.filter(k=>industries[k].categories.some(c=>enabledCategories.includes(c)));

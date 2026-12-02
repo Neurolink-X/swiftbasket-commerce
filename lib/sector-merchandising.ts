@@ -1,4 +1,4 @@
-import {activeSectors,type PlatformSettings} from './platform';
+import {sectorGroups,type PlatformSettings} from './platform';
 import {bookGenres} from './book-catalogue';
 type Tile={category:string;title:string;description:string;keyword?:string;genre?:string};
 const tiles:Record<string,Tile[]>={
@@ -11,9 +11,9 @@ const tiles:Record<string,Tile[]>={
 };
 export function merchandising(settings:PlatformSettings):Tile[]{
  if(settings.mode==='multi')return settings.enabledCategories.slice(0,6).map(c=>({category:c,title:c,description:'Explore available products'}));
- const result=activeSectors(settings).flatMap(k=>tiles[k]||[]).filter(t=>settings.enabledCategories.includes(t.category));
- for(const category of settings.enabledCategories)if(!result.some(t=>t.category===category))result.push({category,title:category,description:'Explore available products'});
- return result.slice(0,12);
+ const groups=sectorGroups(settings).map(g=>{const choices=(tiles[g.key]||[]).filter(t=>g.categories.includes(t.category));for(const category of g.categories)if(!choices.some(t=>t.category===category))choices.push({category,title:category,description:'Explore available products'});return choices});
+ const result:Tile[]=[],seen=new Set<string>();for(let i=0;i<Math.max(0,...groups.map(g=>g.length))&&result.length<12;i++)for(const group of groups){const t=group[i];if(!t||result.length>=12)continue;const k=t.category+'|'+(t.genre||t.keyword||t.title);if(!seen.has(k)){seen.add(k);result.push(t)}}
+ return result;
 }
 export const purchaseGuidance:Record<string,string>={
  Books:'Compare author, ISBN, edition, language, binding and condition. Check exam year or syllabus when relevant.',

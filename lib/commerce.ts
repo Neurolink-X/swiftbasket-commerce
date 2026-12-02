@@ -1,7 +1,7 @@
 import {normalizeIsbn} from './book-catalogue';
 import {availableSlots,resolveSlots,slotSelection,manageSlots} from './delivery-slots';
 import {vendorDirectory,managementPage} from './vendor-directory';
-import {readPlatform,validatePlatform,industries,assertProductEnabled,productEnabled} from './platform';
+import {readPlatform,validatePlatform,industries,sectorGroups,assertProductEnabled,productEnabled} from './platform';
 import { ApiError, text, integer, pin, productInput,assertCompleteListing, totals, assertTransition, fingerprint } from './domain';
 import type {DatabaseBinding} from './database';
 import { seedProducts } from './seed-products';
@@ -64,6 +64,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   const query=(url.searchParams.get('q')||'').trim().slice(0,100),category=url.searchParams.get('category')||'',mode=url.searchParams.get('mode')||'';
   const page=integer(Number(url.searchParams.get('page')||1),'Page',1,1000),limit=integer(Number(url.searchParams.get('limit')||24),'Limit',1,24);
   let where="p.status='approved' AND s.status='approved' AND p.category IN ("+settings.enabledCategories.map(()=>'?').join(',')+") AND p.mode IN ("+settings.shoppingModes.map(()=>'?').join(',')+")",args:any[]=[...settings.enabledCategories,...settings.shoppingModes];
+  const sector=url.searchParams.get('sector');if(sector&&sector!=='all'){const group=sectorGroups(settings).find(g=>g.key===sector);if(!group){where+=' AND 1=0'}else{where+=' AND p.category IN ('+group.categories.map(()=>'?').join(',')+')';args.push(...group.categories)}}
   const isbn=url.searchParams.get('isbn');if(isbn!==null){const normalized=normalizeIsbn(isbn);if(!normalized)throw new ApiError(400,'Enter a valid ISBN-10 or ISBN-13.');where+=" AND p.category='Books' AND p.specifications LIKE ?";args.push('%'+JSON.stringify('isbn')+':'+JSON.stringify(normalized)+'%')}
   const barcode=url.searchParams.get('barcode');if(barcode!==null){if(!/^SB-[A-Z0-9-]{1,60}$/i.test(barcode))throw new ApiError(400,'Enter a SwiftBasket internal SKU starting SB-.');where+=' AND LOWER(p.id)=?';args.push(barcode.slice(3).toLowerCase())}
   const vendor=url.searchParams.get('vendor');if(vendor){if(!/^[A-Za-z0-9_-]{1,100}$/.test(vendor))throw new ApiError(400,'Invalid vendor.');where+=' AND p.shop_id=? AND p.sample=0 AND s.sample=0';args.push(vendor)}
@@ -231,7 +232,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   if(route==='admin/order-list'&&method==='GET')return managementPage(db,url,'orders');
   if(route==='admin/platform'&&method==='GET')return {settings,industries};
   if(route==='admin/platform'&&method==='PUT'){
-   const next=validatePlatform({...body,theme:body.theme??settings.theme,promotions:body.promotions??settings.promotions,campaigns:body.campaigns??settings.campaigns,categoryImages:body.categoryImages??settings.categoryImages,clips:body.clips??settings.clips,heroImages:body.heroImages??settings.heroImages});for(const clip of next.clips||[]){if(!await one("SELECT p.id FROM products p JOIN shops s ON s.id=p.shop_id WHERE p.id=? AND p.sample=0 AND p.status='approved' AND s.status='approved'",clip.productId))throw new ApiError(400,'Video must reference a published real merchant product.')}const value=JSON.stringify({...next,version:next.version+1});
+   const next=validatePlatform({...body,theme:body.theme??settings.theme,promotions:body.promotions??settings.promotions,campaigns:body.campaigns??settings.campaigns,categoryImages:body.categoryImages??settings.categoryImages,clips:body.clips??settings.clips,heroImages:body.heroImages??settings.heroImages});for(const clip of next.clips||[]){if((settings.clips||[]).some(c=>c.productId===clip.productId&&c.url===clip.url&&c.title===clip.title))continue;if(!await one("SELECT p.id FROM products p JOIN shops s ON s.id=p.shop_id WHERE p.id=? AND p.sample=0 AND p.status='approved' AND s.status='approved'",clip.productId))throw new ApiError(400,'Video must reference a published real merchant product.')}const value=JSON.stringify({...next,version:next.version+1});
    const write=next.version===0?stmt("INSERT INTO platform_settings(id,value,version) VALUES('storefront',?,1) ON CONFLICT(id) DO NOTHING",value):stmt("UPDATE platform_settings SET value=?,version=version+1 WHERE id='storefront' AND version=?",value,next.version);
    const result=await db.batch([write]);if(!result[0].meta.changes)throw new ApiError(409,'Platform settings changed in another session. Refresh before saving.');await audit('platform.configuration_saved','storefront').run();return {settings:await readPlatform(db)};
   }
@@ -296,7 +297,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
  if(route==='admin/catalogue-summary'&&method==='GET'){
    const groups=await all("SELECT p.category,p.mode,p.sample,p.status,s.status AS shop_status,COUNT(*) AS count,SUM(CASE WHEN p.stock<=5 THEN 1 ELSE 0 END) AS low_stock FROM products p JOIN shops s ON s.id=p.shop_id GROUP BY p.category,p.mode,p.sample,p.status,s.status");
    const counts=settings.enabledCategories.map(category=>{const rows=groups.filter(g=>g.category===category&&settings.shoppingModes.includes(g.mode));const real=rows.filter(g=>!g.sample);return {category,products:real.reduce((n,g)=>n+Number(g.count),0),published:real.filter(g=>g.status==='approved'&&g.shop_status==='approved').reduce((n,g)=>n+Number(g.count),0),pending:real.filter(g=>g.status==='pending').reduce((n,g)=>n+Number(g.count),0),lowStock:real.filter(g=>g.status==='approved'&&g.shop_status==='approved').reduce((n,g)=>n+Number(g.low_stock),0),samples:rows.filter(g=>g.sample).reduce((n,g)=>n+Number(g.count),0)}});
-   return {settings,counts,merchantShops:await all("SELECT id,name,city FROM shops WHERE status='approved' AND sample=0 ORDER BY name,id LIMIT 200")};
+   return {settings,counts,groups,merchantShops:await all("SELECT id,name,city FROM shops WHERE status='approved' AND sample=0 ORDER BY name,id LIMIT 200")};
   }
   if(route==='admin/catalogue'&&method==='GET'){
    const page=integer(Number(url.searchParams.get('page')||1),'Page',1,10000),limit=40,scope=url.searchParams.get('scope')||'active',category=url.searchParams.get('category')||'All',q=(url.searchParams.get('q')||'').trim().slice(0,120);
