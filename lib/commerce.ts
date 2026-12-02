@@ -4,7 +4,7 @@ import {vendorDirectory,managementPage} from './vendor-directory';
 import {readPlatform,validatePlatform,industries,sectorGroups,assertProductEnabled,productEnabled} from './platform';
 import { ApiError, text, integer, pin, productInput,assertCompleteListing, totals, assertTransition, fingerprint } from './domain';
 import type {DatabaseBinding} from './database';
-import { seedProducts } from './seed-products';
+import { seedProducts,sampleBoxSpecs } from './seed-products';
 import {featurePolicy} from './feature-policy';
 import {maxQuantity,unitPrice,wholesaleCategory,specFields} from './product-specifications';
 import {csvHeaders,csvProducts,exportProduct,internalSku} from './catalogue-tools';
@@ -348,7 +348,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   if(route==='admin/coupons'&&method==='POST'){const code=text(body.code,'Coupon code',3,24).toUpperCase();if(!/^[A-Z0-9_-]+$/.test(code))throw new ApiError(400,'Use letters, numbers, hyphens or underscores.');await db.batch([stmt('INSERT INTO coupons(code,amount,minimum,active) VALUES(?,?,?,?) ON CONFLICT(code) DO UPDATE SET amount=excluded.amount,minimum=excluded.minimum,active=excluded.active',code,integer(body.amount,'Discount in paise',100,1000000),integer(body.minimum,'Minimum in paise',0,100000000),body.active===false?0:1),audit('coupon.updated',code)]);return {ok:true}}
   if(route==='admin/seed'&&method==='POST'){
    const id='sample-shop',at=now();const writes=[stmt("INSERT OR IGNORE INTO shops(id,owner_id,name,phone,city,pin,status,notes,sample,created_at) VALUES(?,NULL,'SwiftBasket sample shop','0000000000','Noida','201301','approved','Illustrative catalogue. Not a real merchant.',1,?)",id,at)];
-   for(const p of seedProducts)writes.push(stmt("INSERT OR IGNORE INTO products(id,shop_id,name,category,description,size,price,mrp,stock,image,mode,status,sample,created_at,version) VALUES(?,?,?,?,?,?,?,?,?,?,?,'approved',1,?,1)",'sample-'+p.id,id,p.name,p.category,'Illustrative catalogue product. Representative photography; no real supply or dispatch.',p.size,p.price*100,p.mrp*100,50,p.image,p.mode,at));
+   for(const p of seedProducts)writes.push(stmt("INSERT OR IGNORE INTO products(id,shop_id,name,category,description,size,price,mrp,stock,image,mode,specifications,status,sample,created_at,version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'approved',1,?,1)",'sample-'+p.id,id,p.name,p.category,'Illustrative catalogue product. Representative photography; no real supply or dispatch.',p.size,p.price*100,p.mrp*100,50,p.image,p.mode,JSON.stringify(sampleBoxSpecs[p.id]||{}),at));
    writes.push(audit('catalog.sample_seeded',id));await db.batch(writes);return {ok:true};
   }
  }

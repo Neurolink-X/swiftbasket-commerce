@@ -1,3 +1,4 @@
+export const sampleBoxSpecs:Record<number,Record<string,string>> = {"41":{"length":"30","width":"20","height":"15","ply":"3","material":"Illustrative kraft board","pack":"1","dimensionBasis":"Internal dimensions"},"42":{"length":"40","width":"30","height":"25","ply":"5","material":"Illustrative kraft board","pack":"1","dimensionBasis":"Internal dimensions"}};
 export const seedProducts = [
   {
     "id": 1,
