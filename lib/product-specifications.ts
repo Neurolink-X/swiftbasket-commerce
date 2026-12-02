@@ -1,4 +1,5 @@
 import {bookGenres,bookFormats,bookLanguages,bookConditions} from './book-catalogue';
+import {bundleTypes} from './product-bundles';
 /** Shared seller field definitions. Each listing is an independently stocked SKU. */
 export type SpecField={key:string;label:string;example:string;options?:string[]};
 const field=(key:string,label:string,example:string,options?:string[]):SpecField=>({key,label,example,options});
@@ -23,6 +24,7 @@ export const specFields:Record<string,SpecField[]>={
  'Travel & more':[field('capacity','Capacity','35 L'),field('dimensions','Dimensions','50 × 30 cm')],
  'Pet supplies':[field('animal','Animal type','Dog'),field('size','Size','Medium'),field('material','Material','Nylon')]
 };
+for(const category of Object.keys(specFields))specFields[category]=[...specFields[category],field('listingType','Listing type','Single',[...bundleTypes]),field('bundleContents','Items included per selling unit','2 x Cotton socks')];
 export const wholesaleCategory=(category:string)=>['Corrugated boxes','Packaging supplies','Disposable plates'].includes(category);
 export const maxQuantity=(category:string)=>wholesaleCategory(category)?1000:20;
 export function readSpecs(raw:unknown):Record<string,string>{try{const x=typeof raw==='string'?JSON.parse(raw):raw;return x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).filter(([,v])=>typeof v==='string')) as Record<string,string>:{};}catch{return {}}}
