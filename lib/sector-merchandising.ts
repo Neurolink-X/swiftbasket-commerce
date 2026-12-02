@@ -1,6 +1,8 @@
 import {activeSectors,type PlatformSettings} from './platform';
-type Tile={category:string;title:string;description:string;keyword?:string};
+import {bookGenres} from './book-catalogue';
+type Tile={category:string;title:string;description:string;keyword?:string;genre?:string};
 const tiles:Record<string,Tile[]>={
+ books:bookGenres.slice(0,10).map(genre=>({category:'Books',title:genre,description:'Browse '+genre.toLowerCase()+' titles',genre})),
  fashion:[{category:'Fashion',title:'Everyday shirts',description:'Explore styles, fabric and fit',keyword:'shirt'},{category:'Fashion',title:'Denim & casualwear',description:'Browse denim and casual pieces',keyword:'denim'},{category:'Fashion',title:'Dresses',description:'Find silhouettes for your wardrobe',keyword:'dress'},{category:'Footwear',title:'Footwear',description:'Explore sizes and styles'},{category:'Bags & accessories',title:'Accessories',description:'Finish your look'}],
  packaging:[{category:'Corrugated boxes',title:'3-ply boxes',description:'Compare lighter packing options',keyword:'3 ply'},{category:'Corrugated boxes',title:'5-ply boxes',description:'Compare corrugated carton specifications',keyword:'5 ply'},{category:'Corrugated boxes',title:'7-ply boxes',description:'Explore heavy-duty specifications',keyword:'7 ply'},{category:'Packaging supplies',title:'Packing supplies',description:'Explore materials and pack sizes'},{category:'Disposable plates',title:'Disposable plates',description:'Compare diameter and pack count'}],
  jewellery:[{category:'Jewellery',title:'Rings',description:'Explore metal, purity and size',keyword:'ring'},{category:'Jewellery',title:'Earrings',description:'Browse styles and material',keyword:'earring'},{category:'Jewellery',title:'Necklaces',description:'Compare weight and specifications',keyword:'necklace'},{category:'Jewellery',title:'Bracelets',description:'Explore designs and fit',keyword:'bracelet'},{category:'Watches & accessories',title:'Watches & accessories',description:'Discover finishing touches'}],
@@ -14,6 +16,7 @@ export function merchandising(settings:PlatformSettings):Tile[]{
  return result.slice(0,12);
 }
 export const purchaseGuidance:Record<string,string>={
+ Books:'Compare author, ISBN, edition, language, binding and condition. Check exam year or syllabus when relevant.',
  Fashion:'Check measurements, size, colour and fabric before purchase. Ask the seller about exchange eligibility.',
  Footwear:'Check the size system and fit before ordering. Confirm exchange conditions.',
  Jewellery:'Check metal, purity, weight and seller-provided certification. Ask about applicable return conditions.',

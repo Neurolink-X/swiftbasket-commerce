@@ -6,7 +6,7 @@ import {activeSectors,industries,type PlatformSettings} from './platform';
 import {sectorArt} from './sector-art';
 import {categoryPath} from './seo';
 const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-const cover:Record<string,string>={Groceries:'https://images.unsplash.com/photo-1542838132-92c53300491e',Fashion:'https://images.unsplash.com/photo-1596755094514-f87e34085b2c',Electronics:'https://images.unsplash.com/photo-1546435770-a3e426bf472b'};
+const cover:Record<string,string>={Books:'https://images.unsplash.com/photo-1512820790803-83ca734da794',Groceries:'https://images.unsplash.com/photo-1542838132-92c53300491e',Fashion:'https://images.unsplash.com/photo-1596755094514-f87e34085b2c',Electronics:'https://images.unsplash.com/photo-1546435770-a3e426bf472b'};
 function sized(url:string,w:number){try{const u=new URL(url);if(u.hostname==='images.unsplash.com'){u.searchParams.set('auto','format');u.searchParams.set('fit','crop');u.searchParams.set('w',String(w));u.searchParams.set('q','72');return u.href}}catch{}return url}
 export function categoryPhoto(c:string,s?:PlatformSettings){return s?.categoryImages?.[c]||cover[c]||seedProducts.find(p=>p.category===c)?.image||''}
 export function photo(url:string,alt:string,width:number,height:number,hero=false){const responsive=url.includes('images.unsplash.com/')?' srcset="'+[320,640,960].map(w=>esc(sized(url,w))+' '+w+'w').join(', ')+'" sizes="'+(hero?'(max-width: 700px) 94vw, 48vw':'(max-width: 700px) 44vw, 240px')+'"':'';return '<img src="'+esc(sized(url,hero?640:320))+'"'+responsive+' alt="'+esc(alt)+'" width="'+width+'" height="'+height+'" '+(hero?'fetchpriority="high"':'loading="lazy"')+' decoding="async">'}
