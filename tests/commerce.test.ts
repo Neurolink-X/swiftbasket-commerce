@@ -413,3 +413,20 @@ test('seller request offer picker excludes other merchants, unavailable stock an
  assert.equal((await call('account/export?kind=product_requests','GET',{},other)).records.length,0);
  assert.ok((await call('account/notifications','GET',{},buyer)).items.some((x:any)=>x.kind==='product_request'));
 });
+
+test('natural price intent preserves explicit price filters and category/stock restrictions',async()=>{
+ await registerAndApprove();const low=await product(seller,{name:'Cotton shirt',category:'Fashion',mode:'shop',price:45000,mrp:50000});const high=await product(seller,{name:'Premium cotton shirt',category:'Fashion',mode:'shop',price:65000,mrp:70000});
+ const result=await call('products?q='+encodeURIComponent('₹500 ke andar cotton shirt'));
+ assert.deepEqual(result.products.map((p:any)=>p.id),[low]);assert.equal(result.search.maxPrice,'50000');
+ assert.deepEqual((await call('products?q='+encodeURIComponent('cotton shirt above 500'))).products.map((p:any)=>p.id),[high]);
+ assert.equal((await call('products?q='+encodeURIComponent('cotton shirt under 500')+'&maxPrice=70000')).total,2);
+ assert.equal((await call('products?q='+encodeURIComponent('cotton shirt under 500')+'&category=Groceries')).total,0);
+ const {searchIntent,catalogueSearch}=await import('../lib/catalogue-search');assert.equal(searchIntent('5 ply box 30 cm').query,'5 ply box 30 cm');assert.ok(catalogueSearch('basmati chawal').args.length<=12);
+});
+test('SEO product return policy and real catalogue pagination remain accurate',async()=>{
+ await registerAndApprove();const id=await product(seller,{mode:'shop',returnPolicy:'issue_only'});
+ const {seoContext,productPage,sitemap}=await import('../lib/seo');const ctx={...await seoContext(db),origin:'https://store.example'};
+ const html=await (await productPage(ctx,id)).text();assert.match(html,/Non-returnable for change of mind/);assert.match(html,/SB-/);
+ for(let i=0;i<24;i++)await product(seller,{name:'Catalogue item '+i,mode:'shop'});
+ const xml=await (await sitemap(ctx,'categories.xml')).text();assert.match(xml,/category\/groceries\?page=2/);
+});
