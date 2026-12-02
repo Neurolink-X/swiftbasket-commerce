@@ -14,7 +14,7 @@ window.navigateStore=async function(url,{pop=false}={}){
   if(!response.ok)throw Error('Route unavailable');
   const doc=new DOMParser().parseFromString(await response.text(),'text/html');if(seq!==navigationSequence)return;
   const incoming=doc.querySelector('main'),old=document.querySelector('main'),shelf=$('#shelves');
-  if(!incoming||!old||!incoming.querySelector('#shelves')||!doc.querySelector('#catalogue-schema')||doc.body.dataset.configVersion!==shopScope.configVersion)throw Error('Store configuration changed');
+  if(!incoming||!old||!incoming.querySelector('#shelves')||!doc.querySelector('#catalogue-schema')||doc.body.dataset.configVersion!==shopScope.configVersion||doc.body.dataset.storeDegraded!==document.body.dataset.storeDegraded)throw Error('Store configuration changed');
   const next=document.importNode(incoming,true);
   catalogueController?.abort();requestId++;collectionObserver?.disconnect();clipRequest++;vendorRequest++;recentRequest++;recommendationRequests.clear();
   // Preserve shelf input listeners and authenticated header/dialog state.

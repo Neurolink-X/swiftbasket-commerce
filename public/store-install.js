@@ -15,3 +15,6 @@
  // Next client navigation may add the footer after this script runs.
  new MutationObserver(records=>{if(records.some(r=>Array.from(r.addedNodes).some(n=>n.nodeType===1&&(n.matches?.('[data-app-install]')||n.querySelector?.('[data-app-install]')))))sync()}).observe(document.body,{childList:true,subtree:true});
 })();
+
+/* Footer is open on desktop, compact accordions on mobile; no extra dependencies. */
+(()=>{const media=matchMedia('(max-width:700px)');function syncFooter(){document.querySelectorAll('.store-footer details.footer-group').forEach(group=>{group.open=!media.matches})}syncFooter();media.addEventListener?.('change',syncFooter)})();
