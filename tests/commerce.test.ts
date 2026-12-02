@@ -68,3 +68,25 @@ test('gifts and jewellery can be published as dedicated stores and switched back
  assert.equal((await call('products')).total,2);
  assert.equal(scalar('SELECT COUNT(*) n FROM products'),2);
 });
+
+test('industry layouts prioritize the appropriate catalogue and keep the shared commerce controls',async()=>{
+ const {industries}=await import('../lib/platform');
+ const initial=(await call('platform')).settings;
+ for(const [industry,preset] of Object.entries(industries)){
+  const html=platformStorefront({...initial,mode:'single',industry:industry as keyof typeof industries,enabledCategories:preset.categories,shoppingModes:[industry==='grocery'?'quick':'shop']});
+  assert.ok(html.includes('data-layout="'));assert.ok(html.includes('industry-guide'));
+  assert.ok(html.indexOf('id="shelves"')<html.indexOf('class="collection-sections"'));
+  for(const id of ['cart-dialog','checkout-form','product-dialog','search','mobile-cart','shop-now'])assert.ok(html.includes('id="'+id+'"'),industry+' missing '+id);
+  assert.ok(!html.includes('Search for milk, headphones'));
+  assert.ok(html.includes('/brand-icon.svg'));
+ }
+ const multi=platformStorefront(initial);assert.ok(multi.includes('data-layout="market"'));assert.ok(multi.includes('data-mode="quick"'));assert.ok(multi.includes('data-mode="shop"'));
+});
+test('catalogue searches product specifications and description, not only product names',async()=>{
+ await registerAndApprove();
+ const initial=(await call('platform')).settings;
+ await call('admin/platform','PUT',{...initial,mode:'single',industry:'packaging',enabledCategories:['Corrugated boxes'],shoppingModes:['shop']});
+ await product(seller,{name:'Shipping carton',category:'Corrugated boxes',mode:'shop',size:'30 cm · 5 ply',description:'Heavy duty kraft board'});
+ assert.equal((await call('products?q=5%20ply')).total,1);
+ assert.equal((await call('products?q=kraft')).total,1);
+});

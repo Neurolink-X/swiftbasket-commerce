@@ -37,7 +37,7 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   const query=(url.searchParams.get('q')||'').trim().slice(0,100),category=url.searchParams.get('category')||'',mode=url.searchParams.get('mode')||'';
   const page=Math.max(1,Math.min(1000,Number(url.searchParams.get('page'))||1)),limit=Math.max(1,Math.min(24,Math.floor(Number(url.searchParams.get('limit'))||24)));
   let where="p.status='approved' AND s.status='approved' AND p.category IN ("+settings.enabledCategories.map(()=>'?').join(',')+") AND p.mode IN ("+settings.shoppingModes.map(()=>'?').join(',')+")",args:any[]=[...settings.enabledCategories,...settings.shoppingModes];
-  if(query){where+=' AND (p.name LIKE ? ESCAPE \'\\\' OR p.category LIKE ? ESCAPE \'\\\')';const like='%'+query.replace(/[\\%_]/g,'\\$&')+'%';args.push(like,like)}
+  if(query){where+=' AND (p.name LIKE ? ESCAPE \'\\\' OR p.category LIKE ? ESCAPE \'\\\' OR p.size LIKE ? ESCAPE \'\\\' OR p.description LIKE ? ESCAPE \'\\\')';const like='%'+query.replace(/[\\%_]/g,'\\$&')+'%';args.push(like,like,like,like)}
   if(category&&category!=='All'){where+=' AND p.category=?';args.push(category)}if(['quick','shop'].includes(mode)){where+=' AND p.mode=?';args.push(mode)}
   const postal=url.searchParams.get('pin'),minPrice=url.searchParams.get('minPrice'),maxPrice=url.searchParams.get('maxPrice');
   if(postal){pin(postal);where+=" AND (p.mode!='quick' OR s.pin=?)";args.push(postal)}
