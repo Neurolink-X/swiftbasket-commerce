@@ -5,6 +5,7 @@ import { seedProducts } from './seed-products';
 import {featurePolicy} from './feature-policy';
 import {maxQuantity,unitPrice,wholesaleCategory,specFields} from './product-specifications';
 import {csvHeaders,csvProducts,exportProduct,internalSku} from './catalogue-tools';
+import {metalQuote} from './metal-pricing';
 import {paymentInstructions,paymentMethod,paymentReference} from './payments';
 type Identity={userId:string;email:string;displayName:string}|null;
 type Runtime={db:DatabaseBinding;identity:Identity;ownerEmail?:string;manualUpiEnabled?:boolean};
@@ -260,6 +261,16 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   }
   if(path[1]==='products'&&path[2]&&!path[3]&&method==='PUT'){const status=text(body.status,'Status');if(!['approved','rejected','archived'].includes(status))throw new ApiError(400,'Invalid product status.');const version=integer(body.version,'Product version',1,100000000),p=await one('SELECT p.*,s.status AS shop_status FROM products p JOIN shops s ON s.id=p.shop_id WHERE p.id=?',path[2]);if(!p)throw new ApiError(404,'Product not found.');if(status==='approved'&&p.shop_status!=='approved')throw new ApiError(409,'Approve the shop first.');const r=await db.batch([stmt('UPDATE products SET status=?,version=version+1 WHERE id=? AND version=?',status,p.id,version),audit('product.'+status,p.id)]);if(!r[0].meta.changes)throw new ApiError(409,'Product changed. Refresh.');return {ok:true}}
   if(path[1]==='tickets'&&path[2]&&method==='PUT'){await db.batch([stmt("UPDATE tickets SET reply=?,status='resolved' WHERE id=?",text(body.reply,'Reply',5,2000),path[2]),audit('ticket.resolved',path[2])]);return {ok:true}}
+  if(path[1]==='products'&&path[2]&&path[3]==='metal-price'&&method==='POST'){
+   const p=await one("SELECT * FROM products WHERE id=? AND sample=0",path[2]);if(!p)throw new ApiError(404,'Merchant product not found.');
+   assertProductEnabled(settings,p);const version=integer(body.version,'Product version',1,100000000);if(p.version!==version)throw new ApiError(409,'Product changed. Refresh before repricing.');
+   const q=metalQuote(p,body);if(body.apply!==true)return {quote:q};
+   if(body.expectedPrice!==q.price||body.confirmFinalPrice!==true)throw new ApiError(400,'Confirm the final customer price including all applicable charges.');
+   const specs=JSON.parse(p.specifications||'{}');Object.assign(specs,{metalRate:(q.rate/100).toFixed(2),rateDate:q.rateDate,rateSource:q.source,netMetalWeight:q.grams,priceBreakdown:'Metal ₹'+(q.metal/100).toFixed(2)+'; making ₹'+(q.making/100).toFixed(2)+'; stones ₹'+(q.stones/100).toFixed(2)+'; other ₹'+(q.other/100).toFixed(2)});
+   const serialized=JSON.stringify(specs);if(serialized.length>4000)throw new ApiError(400,'Product specifications exceed the supported limit.');
+   const r=await db.batch([stmt("UPDATE products SET price=?,mrp=?,specifications=?,version=version+1,status='pending' WHERE id=? AND version=?",q.price,q.price,serialized,p.id,version),audit('product.metal_repriced',p.id)]);if(!r[0].meta.changes)throw new ApiError(409,'Product changed. Refresh.');
+   return {quote:q,ok:true};
+  }
   if(path[1]==='products'&&path[2]&&path[3]==='edit'&&method==='PUT'){
    const existing=await one('SELECT * FROM products WHERE id=?',path[2]);if(!existing||existing.sample)throw new ApiError(404,'Editable merchant product not found.');
    const p=productInput(body);assertProductEnabled(settings,p);const version=integer(body.version,'Product version',1,100000000);

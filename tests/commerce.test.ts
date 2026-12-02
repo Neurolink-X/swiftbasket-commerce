@@ -213,3 +213,12 @@ test('clothing matrix and internal barcode labels use stable separate SKU rows',
  const source='name,category,mode,description,size,price,mrp,stock,image,spec_audience,spec_type,spec_material\nShirt,Fashion,shop,Cotton shirt for daily wear,M,500,600,10,https://images.unsplash.com/photo-1546435770-a3e426bf472b,Men,Shirt,Cotton';
  const generated=clothingMatrix(source,'S,M','Black,White','shirt-group');assert.equal(csvParse(generated).length,5);const rows=csvProducts(generated);assert.equal(rows.length,4);assert.ok(rows.every(r=>r.stock===0&&r.variantGroup==='shirt-group'));assert.equal(rows[3].specifications.colour,'White');assert.match(barcodeSvg('SB-ABC-123'),/<rect/);assert.throws(()=>barcodeSvg('<script>'));
 });
+
+test('owner-entered jewellery pricing uses actual purity, validated net weight and versioned final prices',async()=>{
+ const shopId=await registerAndApprove();const settings=(await call('platform')).settings;await call('admin/platform','PUT',{...settings,mode:'single',industry:'jewellery',enabledCategories:['Jewellery'],shoppingModes:['shop']});
+ const created=await call('admin/products','POST',{...productBody,shopId,category:'Jewellery',mode:'shop',name:'Gold ring',price:500000,mrp:500000,size:'12',specifications:{type:'Ring',metal:'Gold',purity:'22K',weight:'2.5',size:'12'}});
+ const path='admin/products/'+created.id+'/metal-price',b={version:1,netWeight:'2',rate:500000,making:100000,stones:10000,other:5000,source:'Merchant rate sheet',rateDate:new Date().toISOString().slice(0,10)};
+ await denied(()=>call(path,'POST',b,buyer),403);await denied(()=>call(path,'POST',{...b,netWeight:'3'}),400);
+ const preview=await call(path,'POST',b);assert.equal(preview.quote.price,1115000);assert.equal(scalar('SELECT price n FROM products'),500000);
+ await call(path,'POST',{...b,apply:true,expectedPrice:preview.quote.price,confirmFinalPrice:true});assert.equal(scalar('SELECT price n FROM products'),1115000);await denied(()=>call(path,'POST',b),409);
+});
