@@ -71,7 +71,8 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('</head>',`<link rel="stylesheet" href="/store-navigation.css"><style>${themeCss(settings)}</style></head>`)
  .replace(/<footer>[\s\S]*?<\/footer>/,()=>storeFooter(settings))
  .replace('<button class="text-button" id="all-categories">Browse everything ＋</button>','<a class="text-button" id="all-categories" href="/departments">View all departments →</a>')
- .replace('<a href="/account?tab=orders"><span>▤</span>Orders</a>','<a href="/account"><span>♙</span>Account</a>');
+ .replace('<a href="/account?tab=orders"><span>▤</span>Orders</a>','<a href="/account"><span>♙</span>Account</a>')
+ .replaceAll('href="/account?tab=addresses"','href="/account/addresses"');
  if(single||!(quick&&shop)){
   html=html.replace(/<div class="banner-actions">[\s\S]*?<\/div>/,`<div class="banner-actions"><button class="primary" id="shop-now">${esc(experience.cta)} →</button></div>`);
  }
