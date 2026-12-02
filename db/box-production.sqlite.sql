@@ -1,0 +1,2 @@
+CREATE TABLE box_production(request_id text PRIMARY KEY REFERENCES trade_requests(id),stage text NOT NULL CHECK(stage IN ('scheduled','material_prepared','printing_cutting','assembly','quality_check','ready_for_dispatch')),version bigint NOT NULL DEFAULT 1,note text NOT NULL,updated_at text NOT NULL);
+CREATE TABLE box_production_events(id text PRIMARY KEY,request_id text NOT NULL REFERENCES trade_requests(id),stage text NOT NULL,note text NOT NULL,created_at text NOT NULL,version bigint NOT NULL,UNIQUE(request_id,version));

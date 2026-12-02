@@ -101,6 +101,21 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   if(gstin&&!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin))throw new ApiError(400,'GSTIN format is invalid.');
   await run('INSERT INTO business_profiles(user_id,name,gstin,billing_address,pin,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET name=excluded.name,gstin=excluded.gstin,billing_address=excluded.billing_address,pin=excluded.pin,updated_at=excluded.updated_at',user(),name,gstin,billingAddress,postal,now());return {ok:true};
  }
+ if(path[0]==='boxes'&&path[1]==='production'&&path.length===3&&method==='GET'){
+  const actor=user(),r=await one("SELECT r.*,o.id AS order_id,o.payment,o.payment_status,f.status AS fulfilment_status,s.owner_id FROM trade_requests r JOIN orders o ON o.trade_request_id=r.id JOIN fulfilments f ON f.order_id=o.id AND f.shop_id=r.shop_id JOIN shops s ON s.id=r.shop_id WHERE r.id=? AND o.status='placed'",path[2]);
+  if(!r||!decodeBox(r.notes)||(!admin&&r.buyer_id!==actor&&r.owner_id!==actor))throw new ApiError(404,'Production record not found.');
+  try{return {record:await one('SELECT * FROM box_production WHERE request_id=?',r.id),events:await all('SELECT stage,note,created_at,version FROM box_production_events WHERE request_id=? ORDER BY version',r.id),fulfilmentStatus:r.fulfilment_status}}catch{throw new ApiError(503,'Production tracking setup is pending. Contact the store.')}
+ }
+ if(path[0]==='seller'&&path[1]==='box-production'&&path.length===3&&method==='PUT'){
+  const s=await shop(),r=await one("SELECT r.*,o.payment,o.payment_status,f.status AS fulfilment_status FROM trade_requests r JOIN orders o ON o.trade_request_id=r.id JOIN fulfilments f ON f.order_id=o.id AND f.shop_id=r.shop_id WHERE r.id=? AND r.shop_id=? AND o.status='placed'",path[2],s.id);
+  if(!r||!decodeBox(r.notes))throw new ApiError(404,'Custom box order not found.');
+  if(!['accepted','packing'].includes(r.fulfilment_status)||r.payment==='sandbox'||r.payment==='manual_upi'&&r.payment_status!=='verified')throw new ApiError(409,'Accept the real order and verify any UPI payment before updating production.');
+  const stages=['scheduled','material_prepared','printing_cutting','assembly','quality_check','ready_for_dispatch'],stage=text(body.stage,'Production stage'),version=integer(body.version,'Production version',0,6),note=text(body.note,'Customer-visible progress note',3,500);
+  if(stage!==stages[version])throw new ApiError(409,'Update production stages in sequence.');
+  const at=now(),id=uuid(),writes=version===0?[stmt("INSERT INTO box_production(request_id,stage,version,note,updated_at) SELECT ?,?,1,?,? WHERE EXISTS(SELECT 1 FROM orders o JOIN fulfilments f ON f.order_id=o.id WHERE o.trade_request_id=? AND o.status='placed' AND f.shop_id=? AND f.status IN ('accepted','packing'))",r.id,stage,note,at,r.id,s.id)]:[stmt("UPDATE box_production SET stage=?,version=version+1,note=?,updated_at=? WHERE request_id=? AND version=? AND EXISTS(SELECT 1 FROM orders o JOIN fulfilments f ON f.order_id=o.id WHERE o.trade_request_id=? AND o.status='placed' AND f.shop_id=? AND f.status IN ('accepted','packing'))",stage,note,at,r.id,version,r.id,s.id)];
+  writes.push(stmt('INSERT INTO box_production_events(id,request_id,stage,note,created_at,version) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM box_production WHERE request_id=? AND version=? AND stage=? AND updated_at=?)',id,r.id,stage,note,at,version+1,r.id,version+1,stage,at));
+  try{const result=await db.batch(writes);if(!result[0].meta.changes)throw new ApiError(409,'Production record or order changed. Refresh.');return {ok:true,version:version+1}}catch(e){if(e instanceof ApiError)throw e;throw new ApiError(409,'Unable to update production. Refresh the record or contact support if setup is pending.')}
+ }
  if(route==='boxes/suppliers'&&method==='GET'){
   if(!settings.enabledCategories.includes('Corrugated boxes')||!settings.shoppingModes.includes('shop'))throw new ApiError(404,'Box shopping is disabled.');
   return {items:await all("SELECT s.id,s.name,s.city FROM shops s WHERE s.status='approved' AND s.sample=0 AND EXISTS(SELECT 1 FROM products p WHERE p.shop_id=s.id AND p.category='Corrugated boxes' AND p.mode='shop' AND p.status='approved' AND p.sample=0) ORDER BY s.name,s.id LIMIT 50")};
@@ -117,8 +132,8 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   await db.batch(writes);return {group,count:ids.length};
  }
  if(route==='rfqs'&&method==='GET')return {requests:await all('SELECT r.*,s.name AS shop_name,o.id AS order_id FROM trade_requests r JOIN shops s ON s.id=r.shop_id LEFT JOIN orders o ON o.trade_request_id=r.id WHERE r.buyer_id=? ORDER BY r.created_at DESC LIMIT 100',user()),manualUpiEnabled:runtime.manualUpiEnabled===true};
- if(route==='seller/rfqs'&&method==='GET'){const s=await shop();return {requests:await all('SELECT * FROM trade_requests WHERE shop_id=? ORDER BY created_at DESC LIMIT 100',s.id)}}
- if(route==='admin/rfqs'&&method==='GET'){mustAdmin();return {requests:await all('SELECT * FROM trade_requests ORDER BY created_at DESC LIMIT 100')}}
+ if(route==='seller/rfqs'&&method==='GET'){const s=await shop();return {requests:await all('SELECT r.*,o.id AS order_id FROM trade_requests r LEFT JOIN orders o ON o.trade_request_id=r.id WHERE r.shop_id=? ORDER BY r.created_at DESC LIMIT 100',s.id)}}
+ if(route==='admin/rfqs'&&method==='GET'){mustAdmin();return {requests:await all('SELECT r.*,s.name AS shop_name,o.id AS order_id FROM trade_requests r JOIN shops s ON s.id=r.shop_id LEFT JOIN orders o ON o.trade_request_id=r.id ORDER BY r.created_at DESC LIMIT 100')}}
  if(route==='rfqs'&&method==='POST'){
   const id=text(body.productId,'Product'),quantity=integer(body.quantity,'Requested quantity',1,100000),postal=pin(body.pin),notes=text(body.notes||'No additional requirements','Requirements',1,1500);
   if(notes.startsWith(BOX_MARKER))throw new ApiError(400,'Use the box configurator for custom requests.');

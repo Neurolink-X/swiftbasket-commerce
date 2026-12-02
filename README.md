@@ -194,3 +194,5 @@ Admin → Catalogue & inventory → Manage samples supports edit, stock, publica
 
 ### Corrugated box studio
 When corrugated boxes and marketplace mode are enabled, /box-studio provides custom dimensions, local schematic previews, configurable cost/freight/tax estimates and requests to up to five approved suppliers. Supplier quotations must bind to an approved matching SKU and selling-pack quantity; accepted quotes are revalidated before conversion. Sample requests are enquiries, not automatic dispatch. No automatic freight tariff, legal invoice, CAD dieline or factory production status is claimed. No new migration required.
+
+Production tracking requires applying supabase/box-production.sql to the isolated database. Approved sellers report sequential manufacturing stages on converted real custom orders; buyers and owner can view the history. This is not automated machine integration. Comparison tables normalize offer price per individual box and preserve seller terms. Tax estimate download is not a GST invoice. Do not activate production tracking until the migration and hosted access are verified.
