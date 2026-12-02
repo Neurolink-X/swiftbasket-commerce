@@ -9,7 +9,7 @@ export async function optimizeUpload(file:File,hero=false):Promise<File>{
  let bitmap:ImageBitmap|undefined,img:HTMLImageElement|undefined,url:string|undefined,canvas:HTMLCanvasElement|undefined;
  try{
   if(typeof createImageBitmap==='function'){try{bitmap=await createImageBitmap(file)}catch{/* Safari or decoder fallback */}}
-  if(!bitmap){url=URL.createObjectURL(file);img=new Image();await new Promise<void>((resolve,reject)=>{img!.onload=()=>resolve();img!.onerror=()=>reject(Error('This photo could not be decoded. Try another JPEG or PNG.'));img!.src=url})}
+  if(!bitmap){url=URL.createObjectURL(file);img=new Image();await new Promise<void>((resolve,reject)=>{img!.onload=()=>resolve();img!.onerror=()=>reject(Error('This photo could not be decoded. Try another JPEG or PNG.'));img!.src=url!})}
   const source=bitmap||img!,width=bitmap?.width||img!.naturalWidth,height=bitmap?.height||img!.naturalHeight;
   if(!width||!height||width*height>24000000)throw Error('Image exceeds 24 megapixels.');
   canvas=document.createElement('canvas');let best:Blob|null=null;
