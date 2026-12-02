@@ -8,7 +8,7 @@ window.navigateStore=async function(url,{pop=false}={}){
  document.querySelectorAll('#category-rail button[data-category]').forEach(b=>{const on=b.dataset.category===nextCategory;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))});document.querySelectorAll('[data-mode]').forEach(b=>{const on=b.dataset.mode===nextMode;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))});
  routeRead=null;const q0=target.searchParams;if(match&&nextCategory&&![...q0.keys()].some(k=>k==='genre'||k==='ply'||k.startsWith('spec_'))){const params=new URLSearchParams({q:(q0.get('q')||'').slice(0,100),category:nextCategory,mode:nextMode,sort:'featured',page:'1',pin:deliveryPin,inStock:'false',minPrice:'',maxPrice:''});if(kind==='sector')params.set('sector',slug);const work=api('products?'+params,'GET',undefined,navigationController.signal);work.catch(()=>{});routeRead={key:params.toString(),work}}
  try{
-  const prefetched=window.takeStorePrefetch?.(target.href);const response=await (prefetched||fetch(target.href,{signal:navigationController.signal,credentials:'same-origin'}));
+  const prefetched=window.takeStorePrefetch?.(target.href,navigationController.signal);const response=await (prefetched||fetch(target.href,{signal:navigationController.signal,credentials:'same-origin'}));
   if(!response.ok)throw Error('Route unavailable');
   const doc=new DOMParser().parseFromString(await response.text(),'text/html');if(seq!==navigationSequence)return;
   const incoming=doc.querySelector('main'),old=document.querySelector('main'),shelf=$('#shelves');
