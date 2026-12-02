@@ -17,7 +17,7 @@ export async function productRequests(db:DatabaseBinding,actor:string,scope:'acc
   if(!settings.enabledCategories.includes(row.category)||!settings.shoppingModes.length)return {items:[],page,hasMore:false};
   const args:any[]=[shopId,row.category,row.quantity,row.quantity,row.pin,...settings.shoppingModes];
   let where="p.shop_id=? AND p.category=? AND p.stock>=? AND p.minimum<=? AND (p.mode!='quick' OR s.pin=?) AND p.mode IN ("+settings.shoppingModes.map(()=>'?').join(',')+") AND p.sample=0 AND p.status='approved' AND s.status='approved'";
-  if(q){const value='%'+q.replace(/[\\%_]/g,'\\ const version=integer(body.version,'Request version',1,100000000);')+'%';where+=" AND (p.name LIKE ? ESCAPE '\\' OR p.id LIKE ? ESCAPE '\\')";args.push(value,value)}
+  if(q){const value='%'+q.replace(/[\\%_]/g,'\\$&')+'%';where+=" AND (p.name LIKE ? ESCAPE '\\' OR p.id LIKE ? ESCAPE '\\')";args.push(value,value)}
   const items=await all("SELECT p.id,p.name,p.size,p.price,p.stock,p.minimum,p.image FROM products p JOIN shops s ON s.id=p.shop_id WHERE "+where+" ORDER BY p.name,p.id LIMIT 21 OFFSET ?",...args,(page-1)*20);
   return {items:items.slice(0,20),page,hasMore:items.length>20};
  }
