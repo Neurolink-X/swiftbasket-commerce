@@ -70,7 +70,7 @@ export function platformStorefront(settings:PlatformSettings){
  .replace(/<section class="promos">[\s\S]*?<\/section>/,'')
  .replace(/<section class="collection-sections"[\s\S]*?<section id="shelves">/,`<section class="collection-sections" aria-label="Shop by department">${collections}</section><section id="shelves">`)
  .replace(/<section class="closing-banner">[\s\S]*?<\/section>/,`<section class="closing-banner"><span>DISCOVER ${brand}</span><h2>${headline}</h2><p>${tagline}</p><div class="closing-mark">${esc(settings.brandName.charAt(0))}.</div></section>`)
- .replace('</head>',`<link rel="stylesheet" href="/store-navigation.css"><style>${themeCss(settings)}</style></head>`)
+ .replace('</head>',`<link rel="stylesheet" href="/store-navigation.css"><link rel="stylesheet" href="/store-refinements.css"><style>${themeCss(settings)}</style></head>`)
  .replace(/<footer>[\s\S]*?<\/footer>/,()=>storeFooter(settings))
  .replace('<button class="text-button" id="all-categories">Browse everything ＋</button>','<a class="text-button" id="all-categories" href="/departments">View all departments →</a>')
  .replace('<a href="/account?tab=orders"><span>▤</span>Orders</a>','<a href="/account"><span>♙</span>Account</a>')
@@ -90,5 +90,5 @@ export function platformStorefront(settings:PlatformSettings){
  if(!shop)html=hideMode(html,'shop');
  if(!(quick&&shop))html=html.replace('<nav class="mode-nav"','<nav class="mode-nav" hidden');
  const schema=JSON.stringify(catalogueSchema(settings.enabledCategories,settings.shoppingModes)).replace(/</g,'\\u003c');
- return html.replace('<script src="/store.js"></script>',()=>'<script type="application/json" id="catalogue-schema">'+schema+'</script>'+'<script defer src="/store.js"></script>'+(settings.promotions?.motion===false?'':'<script defer src="/store-motion.js"></script>')).replace('width=device-width,initial-scale=1','width=device-width,initial-scale=1,viewport-fit=cover');
+ return html.replace('<script src="/store.js"></script>',()=>'<script type="application/json" id="catalogue-schema">'+schema+'</script>'+'<script defer src="/store.js"></script><script defer src="/store-prefetch.js"></script>'+(settings.promotions?.motion===false?'':'<script defer src="/store-motion.js"></script>')).replace('width=device-width,initial-scale=1','width=device-width,initial-scale=1,viewport-fit=cover');
 }
