@@ -14,7 +14,7 @@ export const industries={
  gifts:{label:'Gifts & occasions',categories:['Gifts','Personalised gifts','Flowers & occasions'],headline:'Make every occasion memorable.',tagline:'Thoughtful gifts, personalised keepsakes and special occasion finds.',accent:'#8b4061'},
  jewellery:{label:'Jewellery & accessories',categories:['Jewellery','Watches & accessories'],headline:'Find your signature sparkle.',tagline:'Explore jewellery and accessories for everyday style and special moments.',accent:'#795522'},
  sports:{label:'Sports & fitness',categories:['Sports & fitness'],headline:'Make your next move.',tagline:'Explore equipment and essentials for an active life.',accent:'#2b526c'},
- books:{label:'Books, toys & stationery',categories:['Books & toys','Stationery & craft'],headline:'Find something to inspire you.',tagline:'Books, play, creative supplies and stationery.',accent:'#66518a'},
+ books:{label:'Books & reading',categories:['Books','Books & toys','Stationery & craft'],headline:'Your next chapter starts here.',tagline:'Discover books by author, genre, language and edition.',accent:'#66518a'},
  travel:{label:'Travel & lifestyle',categories:['Travel & more','Bags & accessories'],headline:'Ready for the next journey.',tagline:'Discover travel and everyday carry essentials.',accent:'#36636b'},
  pets:{label:'Pet supplies',categories:['Pet supplies'],headline:'Little things for your best friend.',tagline:'Explore everyday care and supplies for pets.',accent:'#6b533c'}
 };
@@ -29,7 +29,7 @@ export function activeSectors(s:PlatformSettings):Sector[]{
  return sectorKeys.filter(k=>industries[k].categories.some(c=>s.enabledCategories.includes(c)));
 }
 export function scopedDefaults(sectors:Sector[],chosen?:string[]):Partial<PlatformSettings>{
- const selectedSectors=[...new Set(sectors)],allowed=sectorCategories(selectedSectors),enabledCategories=chosen?chosen.filter(c=>allowed.includes(c)):allowed;
+ const selectedSectors=[...new Set(sectors)],allowed=sectorCategories(selectedSectors),enabledCategories=chosen?chosen.filter(c=>allowed.includes(c)):selectedSectors.length===1&&selectedSectors[0]==='books'?['Books']:allowed;
  const active=selectedSectors.filter(k=>industries[k].categories.some(c=>enabledCategories.includes(c)));
  const primary=active[0]||selectedSectors[0]||'grocery';
  const names=enabledCategories.length<=3?enabledCategories.join(' & '):active.map(k=>industries[k].label).join(' · ');
