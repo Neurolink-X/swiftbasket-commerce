@@ -1,5 +1,5 @@
 import {STORE_HTML} from './storefront';
-import type {PlatformSettings} from './platform';
+import {activeSectors,industries,type PlatformSettings} from './platform';
 import {experienceFor} from './industry-experience';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
 const icons:Record<string,string>={'Fashion':'👕','Groceries':'🥑','Dairy & breakfast':'🥛','Snacks & drinks':'🍿','Electronics':'🎧','Mobiles & accessories':'📱','Appliances':'☕','Beauty':'🧴','Home & living':'🏡','Corrugated boxes':'📦','Packaging supplies':'🧰','Disposable plates':'🍽️','Gifts':'🎁','Personalised gifts':'💌','Flowers & occasions':'💐','Jewellery':'💎','Watches & accessories':'⌚','Footwear':'👟','Bags & accessories':'👜','Travel & more':'🎒','Sports & fitness':'🏸','Books & toys':'📚','Stationery & craft':'✏️','Pet supplies':'🐾'};
@@ -13,8 +13,8 @@ export function actionAccent(hex:string){
 export function platformStorefront(settings:PlatformSettings){
  const brand=esc(settings.brandName),headline=esc(settings.headline),tagline=esc(settings.tagline);
  const experience=experienceFor(settings);
- const single=settings.mode==='single',quick=settings.shoppingModes.includes('quick'),shop=settings.shoppingModes.includes('shop');
- const featured=(single?settings.enabledCategories:['Fashion','Electronics','Beauty',...settings.enabledCategories].filter((c,i,a)=>settings.enabledCategories.includes(c)&&a.indexOf(c)===i)).slice(0,3);
+ const single=settings.mode!=='multi',sectors=activeSectors(settings),quick=settings.shoppingModes.includes('quick'),shop=settings.shoppingModes.includes('shop');
+ const featured=(settings.mode==='selected'?[...new Set([...sectors.map(k=>industries[k].categories.find(c=>settings.enabledCategories.includes(c))).filter((c):c is string=>!!c),...settings.enabledCategories])]:single?settings.enabledCategories:['Fashion','Electronics','Beauty',...settings.enabledCategories].filter((c,i,a)=>settings.enabledCategories.includes(c)&&a.indexOf(c)===i)).slice(0,3);
  const tiles=settings.enabledCategories.slice(0,4).map(c=>'<span>'+esc(icons[c]||'🛍️')+'</span>').join('');
  const collections=featured.map(c=>`<section class="department"><div class="section-head"><div><div class="eyebrow">EXPLORE THE COLLECTION</div><h2>${esc(c)}</h2><p>Browse current products and availability.</p></div><button class="text-button" data-category="${esc(c)}">Browse →</button></div><div class="collection-products" data-collection-products="${esc(c)}"><p>Discover the collection below.</p></div></section>`).join('');
  const guides=`<section class="industry-guide" aria-label="${esc(experience.guideTitle)}"><h2>${esc(experience.guideTitle)}</h2><div class="industry-guide-grid">${experience.guides.map(([title,body])=>`<article><strong>${esc(title)}</strong><p>${esc(body)}</p></article>`).join('')}</div></section>`;
@@ -23,7 +23,7 @@ export function platformStorefront(settings:PlatformSettings){
  let html=STORE_HTML.replace(/<title>.*?<\/title>/,`<title>${brand} — ${headline}</title>`)
  .replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${tagline}">`)
  .replace(/<meta name="theme-color" content="[^"]*">/,`<meta name="theme-color" content="${settings.accent}">`)
- .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single?settings.industry:'multi'}" data-layout="${experience.layout}" data-catalogue-title="${esc(experience.catalogue)}">`)
+ .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single&&sectors.length===1?sectors[0]:settings.mode==='selected'?'selected':'multi'}" data-config-version="${settings.version}" data-layout="${experience.layout}" data-catalogue-title="${esc(experience.catalogue)}">`)
  .replace(/<div class="announcement">[\s\S]*?<\/div>/,`<div class="announcement">${brand} <span>Availability and delivery confirmed at checkout</span></div>`)
  .replace(/<div class="banner-tiles"[\s\S]*?<\/div>/,'<div class="banner-tiles" aria-hidden="true">'+tiles+'</div>')
  .replace(/<section class="benefit-strip">[\s\S]*?<\/section>/,'<section class="platform-intro"><strong>Shop with clarity</strong><p>Current stock · Server-checked totals · Available payment methods at checkout</p></section>')
@@ -45,6 +45,7 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('Explore groceries, fashion, electronics and beauty in one basket.',tagline)
  .replace('Search for milk, headphones, and everything in between',single?'Search '+brand:'Search products across departments')
  .replace('What’s on your list?',single?'Explore our collections':'Shop by department')
+ .replace('THE GOOD STUFF, ALL TOGETHER',single?'OUR COLLECTIONS':'THE GOOD STUFF, ALL TOGETHER')
  .replace(/<section class="hero">[\s\S]*?<\/section>/,'')
  .replace(/<section class="promos">[\s\S]*?<\/section>/,'')
  .replace(/<section class="collection-sections"[\s\S]*?<section id="shelves">/,`<section class="collection-sections" aria-label="Shop by department">${collections}</section><section id="shelves">`)
@@ -58,6 +59,7 @@ export function platformStorefront(settings:PlatformSettings){
   const start=html.indexOf('<section class="collection-sections"'),shelf=html.indexOf('<section id="shelves">'),repeat=html.indexOf('<section class="repeat-section"');
   if(start>=0&&shelf>start&&repeat>shelf){const sections=html.slice(start,shelf);html=html.slice(0,start)+html.slice(shelf,repeat)+guides+sections+html.slice(repeat);}
   html=html.replace('<span>↻</span>Buy again','<span>↻</span>Reorder');
+  if(settings.enabledCategories.length===1)html=html.replace('<nav class="category-rail"','<nav class="category-rail" hidden');
   if(!quick)html=html.replace('Quick essentials are shown for the shop’s PIN. Marketplace delivery is confirmed at checkout.','Enter your delivery PIN. Availability and delivery are confirmed at checkout.');
  }else html=html.replace('<section class="collection-sections"',guides+'<section class="collection-sections"');
  if(!quick)html=hideMode(html,'quick');

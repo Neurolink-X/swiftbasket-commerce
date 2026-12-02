@@ -90,3 +90,31 @@ test('catalogue searches product specifications and description, not only produc
  assert.equal((await call('products?q=5%20ply')).total,1);
  assert.equal((await call('products?q=kraft')).total,1);
 });
+
+test('selected-sector settings are authoritative and reversible across catalogue, favourites, cart and orders',async()=>{
+ const initial=(await call('platform')).settings;await registerAndApprove();
+ const first=(await call('admin/platform','PUT',{...initial,mode:'selected',industry:'packaging',selectedSectors:['packaging','gifts'],enabledCategories:['Corrugated boxes','Gifts'],shoppingModes:['shop'],headline:'Boxes and gifts',tagline:'Packaging and gifting essentials.'})).settings;
+ await denied(()=>call('admin/platform','PUT',{...first,enabledCategories:['Jewellery']}),400);
+ await denied(()=>call('admin/platform','PUT',{...first,selectedSectors:[]}),400);
+ await denied(()=>call('admin/platform','PUT',{...first,industry:'beauty'}),400);
+ const box=await product(seller,{name:'Five ply carton',category:'Corrugated boxes',mode:'shop',size:'5 ply'});
+ const gift=await product(seller,{name:'Birthday gift',category:'Gifts',mode:'shop'});
+ await denied(()=>product(seller,{category:'Disposable plates',mode:'shop'}),409);
+ await call('wishlist','PUT',{productId:gift,saved:true},buyer);
+ await cart(gift,1);
+ const q=await call('checkout/quote','POST',{},buyer);
+ assert.equal(q.configurationVersion,first.version);
+ const order=await checkout();
+ const html=platformStorefront(first);
+ assert.ok(html.includes('data-store-type="selected"'));assert.ok(html.includes('data-collection-products="Corrugated boxes"'));assert.ok(html.includes('data-collection-products="Gifts"'));assert.ok(!html.includes('data-collection-products="Fashion"'));
+ const only=(await call('admin/platform','PUT',{...first,selectedSectors:['packaging'],enabledCategories:['Corrugated boxes'],headline:'Corrugated boxes'})).settings;
+ const dedicated=platformStorefront(only);
+ assert.ok(dedicated.includes('data-layout="trade"'));assert.ok(dedicated.includes('Compare corrugated boxes'));assert.ok(!dedicated.includes('data-collection-products="Gifts"'));
+ assert.equal((await call('products')).total,1);assert.equal((await call('products')).products[0].id,box);
+ await denied(()=>call('products/'+gift),404);await denied(()=>call('wishlist','PUT',{productId:gift,saved:true},buyer),404);
+ assert.equal((await call('wishlist','GET',{},buyer)).items.length,0);
+ assert.equal((await call('orders','GET',{},buyer)).orders[0].id,order.id);
+ await cart(box,1);await denied(()=>call('checkout','POST',{idempotencyKey:crypto.randomUUID(),recipient:'Test Buyer',address:'123 Example Street',pin:'201301',expectedTotal:q.total,configurationVersion:first.version},buyer),409);
+ await call('admin/platform','PUT',{...first,version:only.version});
+ assert.equal((await call('products')).total,2);assert.equal((await call('wishlist','GET',{},buyer)).items.length,1);
+});

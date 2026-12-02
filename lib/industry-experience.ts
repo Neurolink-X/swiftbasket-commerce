@@ -1,4 +1,4 @@
-import type {PlatformSettings} from './platform';
+import {activeSectors,type PlatformSettings} from './platform';
 type Experience={layout:'market'|'quick'|'editorial'|'showcase'|'trade'|'discovery';eyebrow:string;cta:string;catalogue:string;search:string;guideTitle:string;guides:[string,string][];unitLabel:string;unitExample:string};
 export const experiences:Record<PlatformSettings['industry']|'multi',Experience>={
  multi:{layout:'market',eyebrow:'ONE DESTINATION. MORE POSSIBILITIES.',cta:'Explore all products',catalogue:'Discover products across departments',search:'Search products, categories and specifications',guideTitle:'Shop your way',guides:[['Quick essentials','Find local products by PIN code.'],['Marketplace','Browse approved sellers across departments.'],['One basket','Review live stock and the final order total.']],unitLabel:'Pack size or variant',unitExample:'500 g, size M, 1 unit'},
@@ -15,4 +15,12 @@ export const experiences:Record<PlatformSettings['industry']|'multi',Experience>
  travel:{layout:'showcase',eyebrow:'READY FOR THE JOURNEY',cta:'Shop travel essentials',catalogue:'Explore travel & lifestyle',search:'Search bags, capacity and travel accessories',guideTitle:'Pack for your journey',guides:[['Capacity','Check the listed volume and dimensions.'],['Material','Review weight and construction.'],['Travel rules','Confirm baggage limits with your carrier.']],unitLabel:'Capacity or dimensions',unitExample:'35 L · 50 × 30 cm'},
  pets:{layout:'discovery',eyebrow:'FOR YOUR EVERYDAY COMPANION',cta:'Shop pet essentials',catalogue:'Explore pet supplies',search:'Search pet supplies, size and pack',guideTitle:'Choose for your companion',guides:[['Suitability','Check animal type and age guidance.'],['Size','Review the pack size or measurements.'],['Care','Follow manufacturer and seller instructions.']],unitLabel:'Animal type, size or pack',unitExample:'Dog · medium · 1 unit'}
 };
-export function experienceFor(settings:Pick<PlatformSettings,'mode'|'industry'>){return experiences[settings.mode==='multi'?'multi':settings.industry]}
+export function experienceFor(settings:PlatformSettings):Experience{
+ if(settings.mode==='multi')return experiences.multi;
+ const sectors=activeSectors(settings),primary=sectors[0]||settings.industry;
+ if(settings.enabledCategories.length===1&&settings.enabledCategories[0]==='Corrugated boxes')return {...experiences.packaging,eyebrow:'CORRUGATED BOXES',cta:'Browse corrugated boxes',catalogue:'Compare corrugated boxes',search:'Search box dimensions, ply and pack count',guideTitle:'Choose the right corrugated box'};
+ if(sectors.length<=1)return experiences[primary];
+ const guides:Experience['guides']=sectors.map(k=>experiences[k].guides[0]);
+ const unique=[...new Set(sectors.map(k=>experiences[k].layout))];
+ return {...experiences[primary],layout:unique.length===1?unique[0]:'discovery',eyebrow:'OUR SELECTED COLLECTIONS',cta:'Explore collections',catalogue:'Shop '+settings.enabledCategories.slice(0,3).join(' · ')+(settings.enabledCategories.length>3?' & more':''),search:'Search '+settings.enabledCategories.slice(0,4).join(', '),guideTitle:'Shopping guides for your collections',guides,unitLabel:'Product specification / variant',unitExample:'Size, material, dimensions or pack'};
+}
