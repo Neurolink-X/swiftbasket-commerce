@@ -288,10 +288,10 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
  if((path[0]==='seller'||path[0]==='admin')&&['catalogue/template','catalogue/export','catalogue/import','sales-analytics'].includes(path.slice(1).join('/'))){const scope=path[0];if(scope==='admin')mustAdmin();else await shop();
   if(route===scope+'/catalogue/template'&&method==='GET')return {headers:csvHeaders(settings.enabledCategories)};
   if(route===scope+'/catalogue/export'&&method==='GET'){
-   const scope=url.searchParams.get('scope')||'active',headers=['sku','shop_id','status',...csvHeaders(scope==='all'?Object.keys(specFields):settings.enabledCategories)];
-   if(!['active','all'].includes(scope))throw new ApiError(400,'Invalid export scope.');
+   const exportScope=url.searchParams.get('scope')||'active',headers=['sku','shop_id','status',...csvHeaders(exportScope==='all'?Object.keys(specFields):settings.enabledCategories)];
+   if(!['active','all'].includes(exportScope))throw new ApiError(400,'Invalid export scope.');
    const page=integer(Number(url.searchParams.get('page')||1),'Page',1,10000),args:any[]=[];
-   let filter="WHERE sample=0";if(scope==='seller'){filter+=' AND shop_id=?';args.push((await shop()).id)}if(scope==='active'){filter+=" AND category IN ("+settings.enabledCategories.map(()=>'?').join(',')+") AND mode IN ("+settings.shoppingModes.map(()=>'?').join(',')+")";args.push(...settings.enabledCategories,...settings.shoppingModes)}
+   let filter="WHERE sample=0";if(scope==='seller'){filter+=' AND shop_id=?';args.push((await shop()).id)}if(exportScope==='active'){filter+=" AND category IN ("+settings.enabledCategories.map(()=>'?').join(',')+") AND mode IN ("+settings.shoppingModes.map(()=>'?').join(',')+")";args.push(...settings.enabledCategories,...settings.shoppingModes)}
    const rows=await all('SELECT * FROM products '+filter+' ORDER BY id LIMIT 251 OFFSET ?',...args,(page-1)*250);return {headers,rows:rows.slice(0,250).map(p=>exportProduct(p,headers)),hasMore:rows.length>250,page};
   }
   if(route===scope+'/catalogue/import'&&method==='POST'){
