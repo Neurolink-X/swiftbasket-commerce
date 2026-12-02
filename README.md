@@ -115,3 +115,5 @@ Admin catalogue defaults to active categories, with server pagination, search, p
 
 ### Catalogue operations release
 Apply supabase/catalogue-operations.sql after order-operations.sql. Adds up to four additional validated image URLs, optional HSN metadata, customer shipment receipt acknowledgment, per-sector custom hero images, internal IDs as stable SKU labels (not GS1 barcodes), atomic validated CSV import (25 rows per batch), CSV export (250 rows/page), and delivered merchant item analytics. Excel can open the UTF-8 CSV; native XLSX, import replay protection, legal GST invoices, metal-rate feeds, warehouse stock allocation and supplier purchases remain separate work. Receipt acknowledgment does not collect money or alter seller delivery status.
+
+Additional hardening: bulk import exact-payload replay protection (per merchant), internal Code 39 SVG inventory labels, size × colour CSV expansion with zero initial stock, per-sector hero uploads and lightweight local illustrations. Product gallery accepts existing JSON-array records during edits. Barcode is for internal inventory, not a registered GTIN. No real-device scan verification has been completed.

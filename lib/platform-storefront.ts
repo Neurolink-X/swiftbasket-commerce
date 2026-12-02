@@ -2,6 +2,7 @@ import {STORE_HTML} from './storefront';
 import {activeSectors,industries,type PlatformSettings} from './platform';
 import {experienceFor} from './industry-experience';
 import {merchandising} from './sector-merchandising';
+import {sectorArt} from './sector-art';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
 const icons:Record<string,string>={'Fashion':'👕','Groceries':'🥑','Dairy & breakfast':'🥛','Snacks & drinks':'🍿','Electronics':'🎧','Mobiles & accessories':'📱','Appliances':'☕','Beauty':'🧴','Home & living':'🏡','Corrugated boxes':'📦','Packaging supplies':'🧰','Disposable plates':'🍽️','Gifts':'🎁','Personalised gifts':'💌','Flowers & occasions':'💐','Jewellery':'💎','Watches & accessories':'⌚','Footwear':'👟','Bags & accessories':'👜','Travel & more':'🎒','Sports & fitness':'🏸','Books & toys':'📚','Stationery & craft':'✏️','Pet supplies':'🐾'};
 /** Darken a custom colour until white labels meet WCAG AA contrast. */
@@ -30,7 +31,7 @@ export function platformStorefront(settings:PlatformSettings){
  .replace(/<meta name="theme-color" content="[^"]*">/,`<meta name="theme-color" content="${settings.accent}">`)
  .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single&&sectors.length===1?sectors[0]:settings.mode==='selected'?'selected':'multi'}" data-config-version="${settings.version}" data-layout="${experience.layout}" data-catalogue-title="${esc(experience.catalogue)}">`)
  .replace(/<div class="announcement">[\s\S]*?<\/div>/,`<div class="announcement">${brand} <span>Availability and delivery confirmed at checkout</span></div>`)
- .replace(/<div class="banner-tiles"[\s\S]*?<\/div>/,customHero?'<div class="banner-photo"><img src="'+esc(customHero)+'" alt="'+esc(heroKey==='multi'?settings.brandName:industries[heroKey! as keyof typeof industries].label)+' collection" width="640" height="420" fetchpriority="high" decoding="async"></div>':'<div class="banner-tiles sector-art" aria-hidden="true">'+tiles+'</div>')
+ .replace(/<div class="banner-tiles"[\s\S]*?<\/div>/,customHero?'<div class="banner-photo"><img src="'+esc(customHero)+'" alt="'+esc(heroKey==='multi'?settings.brandName:industries[heroKey! as keyof typeof industries].label)+' collection" width="640" height="420" fetchpriority="high" decoding="async"></div>':heroKey&&heroKey!=='multi'?'<div class="sector-art">'+sectorArt(heroKey)+'</div>':'<div class="banner-tiles sector-art" aria-hidden="true">'+tiles+'</div>')
  .replace(/<section class="benefit-strip">[\s\S]*?<\/section>/,'<section class="platform-intro"><strong>Shop with clarity</strong><p>Current stock · Server-checked totals · Available payment methods at checkout</p></section>')
  .replace('<span class="logo-icon">s<span>', '<span class="logo-icon">'+esc(settings.brandName.charAt(0))+'<span>')
  .replace('aria-label="SwiftBasket home"',`aria-label="${brand} home"`)

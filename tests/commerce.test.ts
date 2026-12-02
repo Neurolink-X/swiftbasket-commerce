@@ -207,3 +207,9 @@ test('bulk catalogue validation is atomic and receipt acknowledgement is private
  for(const status of ['accepted','packing','shipped','delivered'])await call('seller/fulfilments/'+f.id,'PUT',{status},seller);
  const receipt=await call('orders/'+order.id+'/received','POST',{fulfilmentId:f.id},buyer);assert.equal((await call('orders/'+order.id+'/received','POST',{fulfilmentId:f.id},buyer)).receivedAt,receipt.receivedAt);assert.equal((await call('admin/sales-analytics')).rows[0].units,1);
 });
+
+test('clothing matrix and internal barcode labels use stable separate SKU rows',async()=>{
+ const {clothingMatrix,csvParse,csvProducts}=await import('../lib/catalogue-tools');const {barcodeSvg}=await import('../lib/internal-barcode');
+ const source='name,category,mode,description,size,price,mrp,stock,image,spec_audience,spec_type,spec_material\nShirt,Fashion,shop,Cotton shirt for daily wear,M,500,600,10,https://images.unsplash.com/photo-1546435770-a3e426bf472b,Men,Shirt,Cotton';
+ const generated=clothingMatrix(source,'S,M','Black,White','shirt-group');assert.equal(csvParse(generated).length,5);const rows=csvProducts(generated);assert.equal(rows.length,4);assert.ok(rows.every(r=>r.stock===0&&r.variantGroup==='shirt-group'));assert.equal(rows[3].specifications.colour,'White');assert.match(barcodeSvg('SB-ABC-123'),/<rect/);assert.throws(()=>barcodeSvg('<script>'));
+});
