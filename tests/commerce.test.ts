@@ -19,7 +19,7 @@ const productBody={name:'Test product',category:'Groceries',description:'Fresh i
 async function product(actor=seller,overrides:any={}){const p=await call('seller/products','POST',{...productBody,...overrides,specifications:{...fixtureSpecs(overrides.category||productBody.category),...(overrides.specifications||{})}},actor);await call('admin/products/'+p.id,'PUT',{status:'approved',version:1});return p.id}
 async function cart(id:string,n:number,actor=buyer){return call('cart','PUT',{productId:id,quantity:n},actor)}
 async function checkout(actor=buyer,key=crypto.randomUUID(),overrides:any={}){const q=await call('checkout/quote','POST',{},actor);return call('checkout','POST',{idempotencyKey:key,recipient:'Test Buyer',address:'123 Example Street',pin:'201301',expectedTotal:q.total,...overrides},actor)}
-beforeEach(()=>{sql?.close();sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');sql.exec(readFileSync('drizzle/0000_flowery_violations.sql','utf8'));sql.exec(readFileSync('drizzle/0001_open_klaw.sql','utf8'));sql.exec(readFileSync('supabase/platform.sql','utf8').split('ALTER TABLE')[0].replace('swiftbasket.',''));sql.exec(readFileSync('db/product-specifications.sqlite.sql','utf8'));sql.exec(readFileSync('db/advanced-trade.sqlite.sql','utf8'));sql.exec(readFileSync('db/order-operations.sqlite.sql','utf8'));sql.exec(readFileSync('db/catalogue-operations.sqlite.sql','utf8'));sql.exec(readFileSync('db/procurement.sqlite.sql','utf8'));sql.exec(readFileSync('db/warehouses.sqlite.sql','utf8'));sql.exec(readFileSync('db/delivery-slots.sqlite.sql','utf8'));sql.exec(readFileSync('db/box-production.sqlite.sql','utf8'));sql.exec(readFileSync('db/seller-onboarding.sqlite.sql','utf8'));sql.exec(readFileSync('db/return-policy.sqlite.sql','utf8'));sql.exec(readFileSync('db/product-requests.sqlite.sql','utf8'));sql.exec(readFileSync('db/category-requests.sqlite.sql','utf8'));db=binding(sql)});
+beforeEach(()=>{sql?.close();sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');sql.exec(readFileSync('drizzle/0000_flowery_violations.sql','utf8'));sql.exec(readFileSync('drizzle/0001_open_klaw.sql','utf8'));sql.exec(readFileSync('supabase/platform.sql','utf8').split('ALTER TABLE')[0].replace('swiftbasket.',''));sql.exec(readFileSync('db/product-specifications.sqlite.sql','utf8'));sql.exec(readFileSync('db/advanced-trade.sqlite.sql','utf8'));sql.exec(readFileSync('db/order-operations.sqlite.sql','utf8'));sql.exec(readFileSync('db/catalogue-operations.sqlite.sql','utf8'));sql.exec(readFileSync('db/procurement.sqlite.sql','utf8'));sql.exec(readFileSync('db/warehouses.sqlite.sql','utf8'));sql.exec(readFileSync('db/delivery-slots.sqlite.sql','utf8'));sql.exec(readFileSync('db/box-production.sqlite.sql','utf8'));sql.exec(readFileSync('db/seller-onboarding.sqlite.sql','utf8'));sql.exec(readFileSync('db/return-policy.sqlite.sql','utf8'));sql.exec(readFileSync('db/product-requests.sqlite.sql','utf8'));sql.exec(readFileSync('db/category-requests.sqlite.sql','utf8'));sql.exec(readFileSync('db/support-conversations.sqlite.sql','utf8'));sql.exec(readFileSync('db/price-history-transfers.sqlite.sql','utf8'));sql.exec(readFileSync('db/listing-reports.sqlite.sql','utf8'));db=binding(sql)});
 test('anonymous writes, non-owner admin and cross-origin writes are blocked',async()=>{await denied(()=>call('cart','PUT',{productId:'x',quantity:1},null),401);await denied(()=>call('admin/dashboard','GET',{},buyer),403);await denied(()=>call('seller/register','POST',{},buyer,{origin:'https://evil.test'}),403);assert.equal(scalar('SELECT COUNT(*) n FROM shops'),0)});
 test('admin sample seed is idempotent and product search/filter/sort are database-backed',async()=>{await call('admin/seed','POST');await call('admin/seed','POST');assert.equal(scalar('SELECT COUNT(*) n FROM products'),catalogueSamples.length);assert.equal((await call('products?category=Groceries')).products.length,4);const search=await call('products?q=headphones');assert.equal(search.products.length,1);const sorted=(await call('products?sort=low')).products;assert.ok(sorted[0].price<=sorted[1].price)});
 test('shop and product approval gates publishing and editing forces re-review',async()=>{await call('seller/register','POST',{name:'Test shop',phone:'9999999999',city:'Noida',pin:'201301'},seller);await denied(()=>call('seller/products','POST',productBody,seller),403);const shopId=(sql.prepare('SELECT id FROM shops').get() as any).id;await call('admin/shops/'+shopId,'PUT',{status:'approved'});const p=await call('seller/products','POST',productBody,seller);assert.equal((await call('products')).total,0);await call('admin/products/'+p.id,'PUT',{status:'approved',version:1});assert.equal((await call('products')).total,1);await call('seller/products/'+p.id,'PUT',{...productBody,version:2},seller);assert.equal((await call('products')).total,0)});
@@ -372,3 +372,96 @@ test('missing categories require seller ownership and admin mapping to an enable
 test('catalogue search handles multiple words, Hindi aliases, limited typos, ranking and scoped results',async()=>{await registerAndApprove();const a=await product(seller,{name:'Fresh basmati rice',specifications:{...fixtureSpecs('Groceries'),ingredients:'Basmati rice'}});const b=await product(seller,{name:'Rice flour',specifications:{...fixtureSpecs('Groceries'),ingredients:'Rice flour'}});const d=await product(seller,{name:'Turmeric powder',specifications:{...fixtureSpecs('Groceries'),ingredients:'Turmeric'}});const found=await call('products?q='+encodeURIComponent('basmati chawal')+'&pin=201301');assert.equal(found.total,1);assert.equal(found.products[0].id,a);assert.equal((await call('products?q='+encodeURIComponent('हल्दी'))).products[0].id,d);const typo=await call('products?q=turmric');assert.equal(typo.products[0].id,d);assert.equal(typo.search.corrections.turmric,'turmeric');assert.equal((await call('products?q='+encodeURIComponent('Rice flour'))).products[0].id,b);assert.equal((await call('products?q=chawal&pin=208027')).total,0);assert.equal((await call('products?q=chawal&category=Fashion')).total,0);assert.equal((await call('products?q='+encodeURIComponent('%_'))).total,0);assert.equal((await call('products?q='+encodeURIComponent("' OR 1=1 --"))).total,0);});
 
 test('read-only preview shares spelling and alias matching with the production catalogue',async()=>{const {previewCatalogue}=await import('../lib/preview-catalogue');const result:any=previewCatalogue(new Request('https://commerce.test/api/products?q=avacado'),['products']);assert.ok(result.products.some((p:any)=>/avocado/i.test(p.name)));assert.equal(result.search.corrections.avacado,'avocado');assert.ok(result.products.every((p:any)=>p.previewOnly&&p.sample===1))});
+
+test('support conversation history remains private, supports follow-ups and reopens resolved tickets',async()=>{
+ const t=await call('tickets','POST',{subject:'Order help',body:'I need help with my order'},buyer);
+ assert.equal((await call('account/ticket-conversations','GET',{},buyer)).items.length,1);
+ assert.equal((await call('account/ticket-conversations','GET',{},other)).items.length,0);
+ await denied(()=>call('account/ticket-conversations/'+t.id,'GET',{},other),404);
+ await denied(()=>call('admin/ticket-conversations','GET',{},buyer),403);
+ await denied(()=>call('account/ticket-conversations/'+t.id,'POST',{message:'Unauthorized reply'},other),404);
+ await call('admin/ticket-conversations/'+t.id,'POST',{message:'Please send your order ID',resolve:false});
+ await call('account/ticket-conversations/'+t.id,'POST',{message:'Here is my order information',resolve:true},buyer);
+ assert.equal((await call('account/ticket-conversations/'+t.id,'GET',{},buyer)).ticket.status,'open');
+ await call('admin/tickets/'+t.id,'PUT',{reply:'We have resolved this issue'});
+ let thread=await call('account/ticket-conversations/'+t.id,'GET',{},buyer);
+ assert.equal(thread.ticket.status,'resolved');assert.equal(thread.messages.length,3);
+ await call('account/ticket-conversations/'+t.id,'POST',{message:'The problem is still present'},buyer);
+ thread=await call('account/ticket-conversations/'+t.id,'GET',{},buyer);
+ assert.equal(thread.ticket.status,'open');assert.equal(thread.messages.length,4);assert.ok(thread.messages.every((m:any)=>!m.actor_id));
+ assert.equal((await call('account/export?kind=support_messages','GET',{},buyer)).records.length,4);
+ assert.equal((await call('account/export?kind=support_messages','GET',{},other)).records.length,0);
+ assert.equal((await call('admin/ticket-conversations?status=resolved')).items.length,0);
+});
+
+test('seller request offer picker excludes other merchants, unavailable stock and wrong delivery PIN',async()=>{
+ const a=await registerAndApprove(seller),b=await registerAndApprove(other);
+ const eligible=await product(seller,{name:'Eligible rice',stock:10}),low=await product(seller,{name:'Low rice stock',stock:1});
+ await product(other,{name:'Other merchant rice',stock:20});
+ const request=await call('account/product-requests','POST',{category:'Groceries',title:'Rice',details:'Need rice for a family order',quantity:3,pin:'201301'},buyer);
+ const row=(await call('admin/product-requests')).items.find((p:any)=>p.id===request.id);
+ await call('admin/product-requests/'+request.id,'PUT',{action:'assign',shopId:a,version:row.version});
+ const result=await call('seller/product-requests/'+request.id,'GET',{},seller);
+ assert.deepEqual(result.items.map((p:any)=>p.id),[eligible]);assert.ok(!result.items.some((p:any)=>p.id===low));
+ await denied(()=>call('seller/product-requests/'+request.id,'GET',{},other),404);
+ assert.equal((await call('seller/product-requests/'+request.id+'?q=unmatched','GET',{},seller)).items.length,0);
+ const wrong=await call('account/product-requests','POST',{category:'Groceries',title:'Rice elsewhere',details:'Need rice at another address',quantity:3,pin:'208027'},buyer);
+ const r2=(await call('admin/product-requests')).items.find((p:any)=>p.id===wrong.id);
+ await call('admin/product-requests/'+wrong.id,'PUT',{action:'assign',shopId:a,version:r2.version});
+ assert.equal((await call('seller/product-requests/'+wrong.id,'GET',{},seller)).items.length,0);
+ assert.equal((await call('account/export?kind=product_requests','GET',{},buyer)).records.length,2);
+ assert.equal((await call('account/export?kind=product_requests','GET',{},other)).records.length,0);
+ assert.ok((await call('account/notifications','GET',{},buyer)).items.some((x:any)=>x.kind==='product_request'));
+});
+
+test('natural price intent preserves explicit price filters and category/stock restrictions',async()=>{
+ await registerAndApprove();const low=await product(seller,{name:'Cotton shirt',category:'Fashion',mode:'shop',price:45000,mrp:50000});const high=await product(seller,{name:'Premium cotton shirt',category:'Fashion',mode:'shop',price:65000,mrp:70000});
+ const result=await call('products?q='+encodeURIComponent('₹500 ke andar cotton shirt'));
+ assert.deepEqual(result.products.map((p:any)=>p.id),[low]);assert.equal(result.search.maxPrice,'50000');
+ assert.deepEqual((await call('products?q='+encodeURIComponent('cotton shirt above 500'))).products.map((p:any)=>p.id),[high]);
+ assert.equal((await call('products?q='+encodeURIComponent('cotton shirt under 500')+'&maxPrice=70000')).total,2);
+ assert.equal((await call('products?q='+encodeURIComponent('cotton shirt under 500')+'&category=Groceries')).total,0);
+ const {searchIntent,catalogueSearch}=await import('../lib/catalogue-search');assert.equal(searchIntent('5 ply box 30 cm').query,'5 ply box 30 cm');assert.ok(catalogueSearch('basmati chawal').args.length<=12);
+});
+test('SEO product return policy and real catalogue pagination remain accurate',async()=>{
+ await registerAndApprove();const id=await product(seller,{mode:'shop',returnPolicy:'issue_only'});
+ const {seoContext,productPage,sitemap}=await import('../lib/seo');const ctx={...await seoContext(db),origin:'https://store.example'};
+ const html=await (await productPage(ctx,id)).text();assert.match(html,/Non-returnable for change of mind/);assert.match(html,/SB-/);
+ for(let i=0;i<24;i++)await product(seller,{name:'Catalogue item '+i,mode:'shop'});
+ const xml=await (await sitemap(ctx,'categories.xml')).text();assert.match(xml,/category\/groceries\?page=2/);
+});
+
+test('price history records publication only, preserves prior prices, ignores samples and stock edits',async()=>{
+ await registerAndApprove();const id=await product();let h=await call('products/'+id+'/price-history','GET',{},null);assert.equal(h.items.length,1);assert.equal(h.items[0].price,20000);
+ await call('seller/stock/'+id,'PUT',{version:2,stock:5},seller);assert.equal((await call('products/'+id+'/price-history')).items.length,1);
+ await call('seller/products/'+id,'PUT',{...productBody,price:21000,version:3},seller);await denied(()=>call('products/'+id+'/price-history'),404);
+ await call('admin/products/'+id,'PUT',{status:'approved',version:4});h=await call('products/'+id+'/price-history');assert.deepEqual(h.items.map((r:any)=>r.price),[21000,20000]);
+ await call('admin/seed','POST');assert.equal(scalar('SELECT COUNT(*) AS n FROM product_price_history'),2);
+});
+test('manual seller transfer records require actual collection, ownership and unique evidence',async()=>{
+ await registerAndApprove();await registerAndApprove(other);const p=await product();await cart(p,1);const o=await checkout(buyer,crypto.randomUUID(),{paymentMethod:'cod'});const f=(sql.prepare('SELECT id FROM fulfilments').get() as any).id;
+ const body={fulfilmentId:f,amount:19000,reference:'BANK-TEST123',note:'Gross item value less agreed adjustment',confirmedInBank:true,confirmedSeller:true};
+ await denied(()=>call('admin/transfers','POST',body,seller),403);await denied(()=>call('admin/transfers','POST',body),409);
+ for(const status of ['accepted','packing','shipped','delivered'])await call('seller/fulfilments/'+f,'PUT',{status},seller);await call('admin/orders/'+o.id+'/cod','POST',{cashReceived:true,receivedAmount:o.total});
+ assert.equal((await call('admin/transfers?view=eligible')).items.length,1);await denied(()=>call('admin/transfers','POST',{...body,amount:25000}),409);
+ await call('admin/transfers','POST',body);assert.equal((await call('admin/transfers','POST',body)).replayed,true);await denied(()=>call('admin/transfers','POST',{...body,amount:18000}),409);
+ assert.equal((await call('seller/transfers','GET',{},seller)).items.length,1);assert.equal((await call('seller/transfers','GET',{},other)).items.length,0);await denied(()=>call('seller/transfers/'+f,'PUT',{status:'acknowledged'},other),404);
+ await call('seller/transfers/'+f,'PUT',{status:'acknowledged'},seller);assert.equal((await call('admin/transfers')).items[0].response_status,'acknowledged');await denied(()=>call('seller/transfers/'+f,'PUT',{status:'disputed',note:'Different bank transfer amount'},seller),409);
+});
+
+test('listing reports preserve privacy, reject duplicate reports and require actual catalogue action',async()=>{
+ await registerAndApprove();const id=await product();const body={productId:id,reason:'incorrect_details',details:'The listing description needs review'};
+ await denied(()=>call('account/listing-reports','POST',body,null),401);await denied(()=>call('account/listing-reports','POST',body,seller),400);
+ const report=await call('account/listing-reports','POST',body,buyer);await denied(()=>call('account/listing-reports','POST',body,buyer),409);
+ assert.equal((await call('account/listing-reports','GET',{},other)).items.length,0);await denied(()=>call('admin/listing-reports','GET',{},buyer),403);
+ const row=(await call('admin/listing-reports')).items[0];assert.equal(row.reporter_id,undefined);
+ await denied(()=>call('admin/listing-reports/'+report.id,'PUT',{status:'action_taken',note:'Listing has been unpublished',version:1}),409);
+ await call('admin/products/'+id,'PUT',{status:'archived',version:2});
+ await call('admin/listing-reports/'+report.id,'PUT',{status:'action_taken',note:'Listing has been unpublished',version:1});
+ assert.equal((await call('account/listing-reports','GET',{},buyer)).items[0].status,'action_taken');
+ assert.equal((await call('account/export?kind=listing_reports','GET',{},buyer)).records.length,1);
+ assert.equal((await call('account/export?kind=listing_reports','GET',{},other)).records.length,0);
+ await denied(()=>call('account/listing-reports','POST',body,buyer),404);
+});
+
+test('sign-in resumes listing report, support ticket and product request without arbitrary redirect parameters',async()=>{const {accountResumeHref}=await import('../lib/account-navigation');const {authDestination}=await import('../lib/auth-flow');assert.equal(authDestination(accountResumeHref('listing-reports','?product=test-123&next=https://evil.example')),'/account/listing-reports?product=test-123');assert.equal(accountResumeHref('support','?ticket=abc-123'),'/account/support?ticket=abc-123');assert.equal(accountResumeHref('product-requests','?title=Rice&pin=201301'),'/account/product-requests?title=Rice&pin=201301');assert.equal(accountResumeHref('orders','?order=//evil.example'),'/account/orders')});

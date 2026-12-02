@@ -10,6 +10,9 @@ const exportsByKind={
  payments:'SELECT id,order_id,reference,amount,status,note,created_at,reviewed_at FROM payment_claims WHERE user_id=? ORDER BY created_at DESC,id',
  favourites:'SELECT product_id FROM wishlists WHERE user_id=? ORDER BY product_id',
  cart:'SELECT product_id,quantity FROM carts WHERE user_id=? ORDER BY product_id',
+ listing_reports:'SELECT id,product_id,product_name,reason,details,status,note,created_at,updated_at FROM listing_reports WHERE reporter_id=? ORDER BY created_at DESC,id',
+ product_requests:'SELECT id,category,title,details,quantity,pin,product_id,response,status,created_at,updated_at FROM product_requests WHERE buyer_id=? ORDER BY updated_at DESC,id',
+ support_messages:'SELECT m.id,m.ticket_id,m.author_role,m.body,m.resulting_status,m.created_at FROM ticket_messages m JOIN tickets t ON t.id=m.ticket_id WHERE t.user_id=? ORDER BY m.created_at DESC,m.id',
  support:'SELECT id,subject,body,status,reply,created_at FROM tickets WHERE user_id=? ORDER BY created_at DESC,id',
  returns:'SELECT id,order_id,order_item_id,product_name,quantity,kind,reason,status,note,created_at,updated_at FROM return_requests WHERE buyer_id=? ORDER BY created_at DESC,id',
  quotations:'SELECT id,product_id,product_name,quantity,pin,notes,status,unit_price,freight,counter_price,terms,expires_at,created_at,updated_at FROM trade_requests WHERE buyer_id=? ORDER BY created_at DESC,id',
@@ -26,6 +29,6 @@ export async function accountRecords(db:DatabaseBinding,id:string,route:string,u
   return {category:kind,page,hasMore:rows.length>limit,generatedAt:new Date().toISOString(),records:rows.slice(0,limit)};
  }
  const limit=20;
- const rows=await all("SELECT 'order' AS kind,CAST(e.id AS text) AS id,e.order_id AS target,e.status AS status,e.created_at AS at FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.user_id=? AND o.status!='draft' UNION ALL SELECT 'payment',p.id,p.order_id,p.status,COALESCE(p.reviewed_at,p.created_at) FROM payment_claims p WHERE p.user_id=? UNION ALL SELECT 'return',r.id,r.order_id,r.status,r.updated_at FROM return_requests r WHERE r.buyer_id=? UNION ALL SELECT 'support',t.id,t.id,t.status,t.created_at FROM tickets t WHERE t.user_id=? ORDER BY at DESC,kind,id DESC LIMIT ? OFFSET ?",id,id,id,id,limit+1,(page-1)*limit);
+ const rows=await all("SELECT 'order' AS kind,CAST(e.id AS text) AS id,e.order_id AS target,e.status AS status,e.created_at AS at FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.user_id=? AND o.status!='draft' UNION ALL SELECT 'payment',p.id,p.order_id,p.status,COALESCE(p.reviewed_at,p.created_at) FROM payment_claims p WHERE p.user_id=? UNION ALL SELECT 'return',r.id,r.order_id,r.status,r.updated_at FROM return_requests r WHERE r.buyer_id=? UNION ALL SELECT 'support',t.id,t.id,t.status,COALESCE((SELECT MAX(m.created_at) FROM ticket_messages m WHERE m.ticket_id=t.id),t.created_at) FROM tickets t WHERE t.user_id=? UNION ALL SELECT 'product_request',r.id,r.id,r.status,r.updated_at FROM product_requests r WHERE r.buyer_id=? ORDER BY at DESC,kind,id DESC LIMIT ? OFFSET ?",id,id,id,id,id,limit+1,(page-1)*limit);
  return {items:rows.slice(0,limit),page,hasMore:rows.length>limit};
 }
