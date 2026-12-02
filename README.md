@@ -164,3 +164,5 @@ Seller overview now uses exact merchant aggregates (delivered item value exclude
 
 ### Homepage promotion widgets and motion
 Owner switches for current coupons, product discovery and motion. Cards below the hero reuse verified offers and the existing recommendation API response; empty cards and sample-only offers do not generate fake deals. Only up to four product highlights and three active coupons. CSS uses transform/opacity, brief one-shot entry and hover feedback. Local authored Lottie JSON contains an offer-tag rotation track, rendered via a tiny native Web Animations adapter for that specific track (not a general Lottie engine). The static SVG remains available; no large animation library, third-party script, autoplay loop or initial JSON request. IntersectionObserver gates motion; reduced-motion and Save-Data preferences avoid animated playback. Existing seller search syntax corrected.
+
+Homepage highlights take the first four recommendation items; the lower recommendation shelf shows only additional results, avoiding duplicate promotional cards. PostgreSQL capacity regression uses an explicit result type.
