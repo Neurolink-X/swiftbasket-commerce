@@ -2,7 +2,7 @@ import {STORE_HTML} from './storefront';
 import {activeSectors,industries,type PlatformSettings} from './platform';
 import {experienceFor} from './industry-experience';
 import {merchandising} from './sector-merchandising';
-import {sectorArt} from './sector-art';
+import {homeHero,departmentVisual,shoppingActivities} from './home-merchandising';
 const esc=(s:string)=>s.replace(/[&<>"'$]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','$':'&#36;'}[c]!));
 const icons:Record<string,string>={'Fashion':'👕','Groceries':'🥑','Dairy & breakfast':'🥛','Snacks & drinks':'🍿','Electronics':'🎧','Mobiles & accessories':'📱','Appliances':'☕','Beauty':'🧴','Home & living':'🏡','Corrugated boxes':'📦','Packaging supplies':'🧰','Disposable plates':'🍽️','Gifts':'🎁','Personalised gifts':'💌','Flowers & occasions':'💐','Jewellery':'💎','Watches & accessories':'⌚','Footwear':'👟','Bags & accessories':'👜','Travel & more':'🎒','Sports & fitness':'🏸','Books & toys':'📚','Stationery & craft':'✏️','Pet supplies':'🐾'};
 /** Darken a custom colour until white labels meet WCAG AA contrast. */
@@ -17,12 +17,10 @@ export function platformStorefront(settings:PlatformSettings){
  const experience=experienceFor(settings);
  const single=settings.mode!=='multi',sectors=activeSectors(settings),quick=settings.shoppingModes.includes('quick'),shop=settings.shoppingModes.includes('shop');
  const featured=(settings.mode==='selected'?[...new Set([...sectors.map(k=>industries[k].categories.find(c=>settings.enabledCategories.includes(c))).filter((c):c is string=>!!c),...settings.enabledCategories])]:single?settings.enabledCategories:['Fashion','Electronics','Beauty',...settings.enabledCategories].filter((c,i,a)=>settings.enabledCategories.includes(c)&&a.indexOf(c)===i)).slice(0,3);
- const heroKey=settings.mode==='multi'?'multi':sectors.length===1?sectors[0]:undefined;
- const customHero=heroKey?settings.heroImages?.[heroKey]:undefined;
- const tiles=settings.enabledCategories.slice(0,4).map(c=>'<span>'+esc(icons[c]||'🛍️')+'</span>').join('');
+ const hero=homeHero(settings);
  const collections=featured.map(c=>`<section class="department"><div class="section-head"><div><div class="eyebrow">EXPLORE THE COLLECTION</div><h2>${esc(c)}</h2><p>Browse current products and availability.</p></div><button class="text-button" data-category="${esc(c)}">Browse →</button></div><div class="collection-products" data-collection-products="${esc(c)}"><p>Discover the collection below.</p></div></section>`).join('');
  const guides=`<section class="industry-guide" aria-label="${esc(experience.guideTitle)}"><h2>${esc(experience.guideTitle)}</h2><div class="industry-guide-grid">${experience.guides.map(([title,body])=>`<article><strong>${esc(title)}</strong><p>${esc(body)}</p></article>`).join('')}</div></section>`;
- const links=merchandising(settings).map(t=>`<button class="merch-tile" data-category="${esc(t.category)}"${t.keyword?' data-keyword="'+esc(t.keyword)+'"':''}><span aria-hidden="true">${esc(icons[t.category]||'🛍️')}</span><strong>${esc(t.title)}</strong><small>${esc(t.description)}</small></button>`).join('');
+ const links=merchandising(settings).map(t=>`<button class="merch-tile" data-category="${esc(t.category)}"${t.keyword?' data-keyword="'+esc(t.keyword)+'"':''}>${departmentVisual(t.category,settings)}<strong>${esc(t.title)}</strong><small>${esc(t.description)}</small></button>`).join('');
  const merch=`<section class="merchandising"><div class="section-head"><div><span class="eyebrow">FIND YOUR COLLECTION</span><h2>${single?'Explore by product type':'Shop departments'}</h2></div></div><div class="merch-grid">${links}</div></section>`;
  const rail=settings.enabledCategories.map(c=>`<button data-category="${esc(c)}"><span aria-hidden="true">${esc(icons[c]||'🛍️')}</span>${esc(c)}</button>`).join('');
  const hideMode=(html:string,m:string)=>html.replace(new RegExp('(<button[^>]*data-mode="'+m+'"[^>]*)(>)','g'),'$1 hidden$2');
@@ -31,7 +29,7 @@ export function platformStorefront(settings:PlatformSettings){
  .replace(/<meta name="theme-color" content="[^"]*">/,`<meta name="theme-color" content="${settings.accent}">`)
  .replace('<body>',`<body data-store-type="${settings.mode}" data-industry="${single&&sectors.length===1?sectors[0]:settings.mode==='selected'?'selected':'multi'}" data-config-version="${settings.version}" data-layout="${experience.layout}" data-catalogue-title="${esc(experience.catalogue)}">`)
  .replace(/<div class="announcement">[\s\S]*?<\/div>/,`<div class="announcement">${brand} <span>Availability and delivery confirmed at checkout</span></div>`)
- .replace(/<div class="banner-tiles"[\s\S]*?<\/div>/,customHero?'<div class="banner-photo"><img src="'+esc(customHero)+'" alt="'+esc(heroKey==='multi'?settings.brandName:industries[heroKey! as keyof typeof industries].label)+' collection" width="640" height="420" fetchpriority="high" decoding="async"></div>':heroKey&&heroKey!=='multi'?'<div class="sector-art">'+sectorArt(heroKey)+'</div>':'<div class="banner-tiles sector-art" aria-hidden="true">'+tiles+'</div>')
+ .replace(/<div class="banner-tiles"[\s\S]*?<\/div>/,()=>hero)
  .replace(/<section class="benefit-strip">[\s\S]*?<\/section>/,'<section class="platform-intro"><strong>Shop with clarity</strong><p>Current stock · Server-checked totals · Available payment methods at checkout</p></section>')
  .replace('<span class="logo-icon">s<span>', '<span class="logo-icon">'+esc(settings.brandName.charAt(0))+'<span>')
  .replace('aria-label="SwiftBasket home"',`aria-label="${brand} home"`)
@@ -56,7 +54,7 @@ export function platformStorefront(settings:PlatformSettings){
  .replace('Search for milk, headphones, and everything in between',single?'Search '+brand:'Search products across departments')
  .replace('What’s on your list?',single?'Explore our collections':'Shop by department')
  .replace('THE GOOD STUFF, ALL TOGETHER',single?'OUR COLLECTIONS':'THE GOOD STUFF, ALL TOGETHER')
- .replace(/<section class="hero">[\s\S]*?<\/section>/,merch+'<section id="launch-offers" class="launch-offers" hidden aria-label="Current offers"></section>')
+ .replace(/<section class="hero">[\s\S]*?<\/section>/,merch+shoppingActivities(settings)+'<section id="launch-offers" class="launch-offers" hidden aria-label="Current offers"></section>')
  .replace(/<section class="promos">[\s\S]*?<\/section>/,'')
  .replace(/<section class="collection-sections"[\s\S]*?<section id="shelves">/,`<section class="collection-sections" aria-label="Shop by department">${collections}</section><section id="shelves">`)
  .replace(/<section class="closing-banner">[\s\S]*?<\/section>/,`<section class="closing-banner"><span>DISCOVER ${brand}</span><h2>${headline}</h2><p>${tagline}</p><div class="closing-mark">${esc(settings.brandName.charAt(0))}.</div></section>`)
@@ -75,5 +73,5 @@ export function platformStorefront(settings:PlatformSettings){
  if(!quick)html=hideMode(html,'quick');
  if(!shop)html=hideMode(html,'shop');
  if(!(quick&&shop))html=html.replace('<nav class="mode-nav"','<nav class="mode-nav" hidden');
- return html.replace('<script src="/store.js">','<script defer src="/store.js">');
+ return html.replace('<script src="/store.js">','<script defer src="/store.js">').replace('width=device-width,initial-scale=1','width=device-width,initial-scale=1,viewport-fit=cover');
 }
