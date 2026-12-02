@@ -5,6 +5,7 @@ import { seedProducts } from './seed-products';
 import {featurePolicy} from './feature-policy';
 import {maxQuantity,unitPrice,wholesaleCategory,specFields} from './product-specifications';
 import {csvHeaders,csvProducts,exportProduct,internalSku} from './catalogue-tools';
+import {procurement} from './procurement';
 import {boundedJson} from './request-safety';
 import {metalQuote} from './metal-pricing';
 import {paymentInstructions,paymentMethod,paymentReference} from './payments';
@@ -29,12 +30,13 @@ export async function handleCommerce(request:Request,path:string[],runtime:Runti
   body=await boundedJson(request);
  }
  if(identity)await run('INSERT OR IGNORE INTO accounts(id,email,name,created_at) VALUES(?,?,?,?)',identity.userId,identity.email,identity.displayName.slice(0,120),now());
+ if(path[1]==='procurement'&&(path[0]==='seller'||path[0]==='admin')){const shopId=path[0]==='admin'?(mustAdmin(),text(url.searchParams.get('shopId'),'Merchant')):(await shop()).id;return procurement(db,shopId,user(),request,path.slice(2),body)}
  const settings=await readPlatform(db);
  const cartSnapshot=()=>all('SELECT c.quantity,p.*,s.name AS shop_name,s.status AS shop_status,s.pin AS shop_pin FROM carts c JOIN products p ON p.id=c.product_id JOIN shops s ON s.id=p.shop_id WHERE c.user_id=? ORDER BY p.id',user());
  if(route==='platform'&&method==='GET')return {settings};
  if(route==='offers'&&method==='GET')return {offers:await all('SELECT code,amount,minimum FROM coupons WHERE active=1 ORDER BY minimum,code LIMIT 8')};
  if(route==='me'&&method==='GET')return {user:identity?{id:identity.userId,name:identity.displayName,email:identity.email,admin}:null,shop:identity?await one('SELECT * FROM shops WHERE owner_id=?',identity.userId):null,mode:'cod',database:'connected',settings,featurePolicy:{...featurePolicy,manualUpi:runtime.manualUpiEnabled===true}};
- if(route==='health'&&method==='GET'){try{await one('SELECT bulk_min3,specifications FROM products LIMIT 1');await one('SELECT id FROM trade_requests LIMIT 1');await one('SELECT user_id FROM business_profiles LIMIT 1');await one('SELECT trade_request_id FROM orders LIMIT 1');await one('SELECT id FROM return_requests LIMIT 1');await one('SELECT gallery,hsn FROM products LIMIT 1');await one('SELECT customer_received_at FROM fulfilments LIMIT 1');return {database:'connected',schema:'ready',mode:'cod',paidServices:false}}catch{throw new ApiError(503,'Database release migrations are incomplete.')}}
+ if(route==='health'&&method==='GET'){try{await one('SELECT bulk_min3,specifications FROM products LIMIT 1');await one('SELECT id FROM trade_requests LIMIT 1');await one('SELECT user_id FROM business_profiles LIMIT 1');await one('SELECT trade_request_id FROM orders LIMIT 1');await one('SELECT id FROM return_requests LIMIT 1');await one('SELECT gallery,hsn FROM products LIMIT 1');await one('SELECT customer_received_at FROM fulfilments LIMIT 1');await one('SELECT actor_id FROM api_rate_limits LIMIT 1');await one('SELECT id FROM purchase_orders LIMIT 1');return {database:'connected',schema:'ready',mode:'cod',paidServices:false}}catch{throw new ApiError(503,'Database release migrations are incomplete.')}}
  // Request-driven expiry uses no cron or paid background service. Submitted claims await review.
  if(['products','orders','cart','checkout','checkout/quote','seller/dashboard','admin/dashboard','admin/operations'].includes(route)&&await one("SELECT id FROM orders WHERE payment='manual_upi' AND payment_status IN ('pending','rejected') AND payment_due_at<? LIMIT 1",now())){
   await db.batch([stmt("UPDATE orders SET payment_status='expired' WHERE payment='manual_upi' AND payment_status IN ('pending','rejected') AND payment_due_at<? AND NOT EXISTS(SELECT 1 FROM fulfilments f WHERE f.order_id=orders.id AND f.status IN ('shipped','delivered'))",now()),stmt("UPDATE fulfilments SET status='cancelled',updated_at=? WHERE status IN ('placed','accepted','packing') AND order_id IN (SELECT id FROM orders WHERE payment_status='expired')",now())]);
