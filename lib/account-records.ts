@@ -1,7 +1,7 @@
 import type {DatabaseBinding} from './database';
 import {ApiError,integer} from './domain';
 const exportsByKind={
- profile:'SELECT id,email,name,created_at FROM accounts WHERE id=? ORDER BY id',
+ profile:'SELECT id,email,name,created_at,phone,registration_provider,last_sign_in_at,email_verified_at,onboarding_status,ordering_restricted FROM accounts WHERE id=? ORDER BY id',
  addresses:'SELECT id,label,recipient,address,pin,created_at FROM addresses WHERE user_id=? ORDER BY created_at DESC,id',
  orders:"SELECT id,recipient,address,pin,subtotal,delivery,discount,coupon,total,status,payment,payment_status,created_at FROM orders WHERE user_id=? AND status!='draft' ORDER BY created_at DESC,id",
  items:"SELECT i.id,i.order_id,i.product_id,i.name,i.unit_price,i.quantity FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.user_id=? AND o.status!='draft' ORDER BY o.created_at DESC,i.id",
