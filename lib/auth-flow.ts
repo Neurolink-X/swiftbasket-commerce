@@ -11,3 +11,5 @@ export function confirmationPurpose(value:unknown):ConfirmationPurpose{return va
 
 /** A relative Location resolves against the public browser URL, not a proxy's internal origin. */
 export function authCallbackRedirect(raw:string|null|undefined,success:boolean,google=false){const target=success?(raw==='/login/reset'?raw:authDestination(raw)):'/login?'+new URLSearchParams({error:google?'google_failed':'confirmation_failed',next:authDestination(raw)});return new Response(null,{status:303,headers:{Location:target,'Cache-Control':'no-store'}})}
+
+export function postLoginDestination(raw:string|null|undefined){const next=authDestination(raw);return '/auth/onboarding?'+new URLSearchParams({next});}
