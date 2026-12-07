@@ -8,3 +8,6 @@ export function validNewPassword(password:string){return password.length>=MIN_PA
 
 export type ConfirmationPurpose='signup'|'otp'|'reset';
 export function confirmationPurpose(value:unknown):ConfirmationPurpose{return value==='recovery'||value==='reset'?'reset':value==='magiclink'||value==='otp'?'otp':'signup'}
+
+/** A relative Location resolves against the public browser URL, not a proxy's internal origin. */
+export function authCallbackRedirect(raw:string|null|undefined,success:boolean,google=false){const target=success?(raw==='/login/reset'?raw:authDestination(raw)):'/login?'+new URLSearchParams({error:google?'google_failed':'confirmation_failed',next:authDestination(raw)});return new Response(null,{status:303,headers:{Location:target,'Cache-Control':'no-store'}})}
